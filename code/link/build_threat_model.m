@@ -2833,14 +2833,6 @@ function s = cvec2(a)
 s = sprintf('complex(%s, %s)', mat2str(real(a(:)), 12), mat2str(imag(a(:)), 12));
 end
 
-function s = cvec(a)
-s = '[';
-for i = 1:numel(a)
-    s = [s sprintf('complex(%.12f, %.12f); ', real(a(i)), imag(a(i)))]; %#ok<AGROW>
-end
-s = [s(1:end-2) ']'];
-end
-
 function set_script(sf_root, path, script)
 chart = sf_root.find('-isa', 'Stateflow.EMChart', 'Path', path);
 chart.Script = script;
