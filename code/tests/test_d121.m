@@ -315,23 +315,22 @@ end
 
 %% ---------- item 11: near/far OOD AUROC lines (descriptive, measure_all_kpis.m) ----------
 function test_near_far_ood_split_matches_direct_mean(tc)
-% Reproduces the item-11 snippet's arithmetic on a synthetic 4-threat A/held_out pair
-% (independent of any saved results/*.mat), so the near/far means are checked without
-% a MATLAB slot to run measure_all_kpis.m end to end.
-held = {'antenna_fault', 'path_loss', 'airframe_shadowing', 'jamming'};
-A = [0.70; 0.90; 0.60; 0.95];                       % single selected-score column
-near_names = {'antenna_fault', 'airframe_shadowing'};
-near_m = ismember(held, near_names);
-verifyEqual(tc, mean(A(near_m)), mean([0.70, 0.60]), 'AbsTol', 1e-12);
-verifyEqual(tc, mean(A(~near_m)), mean([0.90, 0.95]), 'AbsTol', 1e-12);
-verifyEqual(tc, sum(~near_m), 2);
+% measure_all_kpis.m (item 11): the near side is the fixed list, matched against the held-out
+% threats; the printed means are the plain means of the selected score's AUROC on each side.
+s = strrep(src_of('measure_all_kpis'), char(13), '');
+k = [strfind(s, 'near_names = {''antenna_fault'', ''airframe_shadowing''};'), strfind(s, 'held = {O.R.held_out};'), ...
+    strfind(s, 'near_m = ismember(held, near_names);'), strfind(s, 'if any(near_m) && any(~near_m)'), ...
+    strfind(s, 'mean(A(near_m, j)), sum(~near_m), mean(A(~near_m, j)));')];
+verifyNumElements(tc, k, 5);
+verifyTrue(tc, issorted(k), 'near list, held-out threats, split, guard, means: in this order');
 end
 
 function test_near_far_ood_split_skipped_when_one_group_empty(tc)
-% Both-groups-present guard (item 11 only applies the label with >=1 threat on each side).
-held = {'antenna_fault', 'airframe_shadowing'};
-near_m = ismember(held, {'antenna_fault', 'airframe_shadowing'});
-verifyTrue(tc, all(near_m));                        % far side would be empty: snippet's `any(~near_m)` is false
+% measure_all_kpis.m (item 11): the near/far line is printed only with at least one held-out
+% threat on each side; the guard holds the line directly.
+s = strrep(src_of('measure_all_kpis'), char(13), '');
+verifyNumElements(tc, strfind(s, sprintf(['if any(near_m) && any(~near_m)\n' ...
+    '        det{end+1} = sprintf([''descriptive, not KPI 2 (D121 item 11): near-OOD (%%s) mean AUROC %%.3f; '''])), 1);
 end
 
 function test_measure_all_kpis_m_file_parses(tc)
