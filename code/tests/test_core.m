@@ -12848,3 +12848,52 @@ for f = {{'experiment_combo_generalization', 'combos'}, {'experiment_unknown_thr
     verifyNumElements(tc, strfind(src, 'smoke_all_entities'), 4, f{1}{1});     % the guard twice, the comments twice
 end
 end
+
+%% ---------- the other test files of the release gate, run inside this suite ----------
+function test_d107_suite(tc)
+% test_d107.m (D107's paired statistics, the parent-commit equalities of its switches).
+nested_suite(tc, 'test_d107', 32);
+end
+
+function test_d121_suite(tc)
+% test_d121.m (D121's items: drop path, lost-branch acceptance, CFO, P-B, CLT).
+nested_suite(tc, 'test_d121', 72);
+end
+
+function test_head_suite(tc)
+% test_head.m (the fusion head: candidates, pick, deploy state, B2F tail).
+nested_suite(tc, 'test_head', 30);
+end
+
+function test_lb_suite(tc)
+% test_lb.m (the lost-branch monitor and its adoption).
+nested_suite(tc, 'test_lb', 28);
+end
+
+function test_speed_envelope_suite(tc)
+% test_speed_envelope.m (speed options, the speed envelope's readings and seeds).
+nested_suite(tc, 'test_speed_envelope', 22);
+end
+
+function test_wf_dec_suite(tc)
+% test_wf_dec.m (the decision workflow's monitor, confirmation and parity with the base commit).
+nested_suite(tc, 'test_wf_dec', 33);
+end
+
+function test_smoke_suite(tc)
+% test_smoke.m (the deploy smoke's driver, forced cells and release check).
+nested_suite(tc, 'test_smoke', 7);
+end
+
+function nested_suite(tc, name, floor_n)
+% Runs code/tests/<name>.m inside this suite, so the queue's count of test_core includes it:
+% at least floor_n tests, every one of them ran and passed.
+f = fullfile(tc.TestData.root, 'code', 'tests', [name '.m']);
+n = numel(regexp(fileread(f), '(?m)^function test_\w+\(tc\)', 'match'));
+here = pwd; cl = onCleanup(@() cd(here)); %#ok<NASGU>
+r = runtests(f);
+verifyGreaterThanOrEqual(tc, n, floor_n);
+verifyEqual(tc, numel(r), n, ['every test of ' name '.m ran']);
+bad = {r(~[r.Passed]).Name};
+verifyEmpty(tc, bad, strjoin(bad, ', '));
+end
