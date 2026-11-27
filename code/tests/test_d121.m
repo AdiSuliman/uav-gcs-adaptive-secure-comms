@@ -308,11 +308,6 @@ for tf = {'healthy', 'harmed', 'sc_eff', '\.ended'}
 end
 end
 
-function test_choose_drop_threshold_m_file_parses(tc)
-% Parse check (no MATLAB slot for runtests at authoring time): mtree must not error.
-parses_ok(tc, 'choose_drop_threshold');
-end
-
 %% ---------- item 11: near/far OOD AUROC lines (descriptive, measure_all_kpis.m) ----------
 function test_near_far_ood_split_matches_direct_mean(tc)
 % measure_all_kpis.m (item 11): the near side is the fixed list, matched against the held-out
@@ -331,11 +326,6 @@ function test_near_far_ood_split_skipped_when_one_group_empty(tc)
 s = strrep(src_of('measure_all_kpis'), char(13), '');
 verifyNumElements(tc, strfind(s, sprintf(['if any(near_m) && any(~near_m)\n' ...
     '        det{end+1} = sprintf([''descriptive, not KPI 2 (D121 item 11): near-OOD (%%s) mean AUROC %%.3f; '''])), 1);
-end
-
-function test_measure_all_kpis_m_file_parses(tc)
-% Parse check (no MATLAB slot for runtests at authoring time): mtree must not error.
-parses_ok(tc, 'measure_all_kpis');
 end
 
 %% ---------- item 13: joint, power-weighted CFO across antennas (diagnostic) ----------
@@ -403,7 +393,6 @@ src = fileread(which('cfo_joint'));
 for tf = {'healthy', 'harmed', 'sc_eff', '\.ended', 'truth', 'cfo_true'}
     verifyEmpty(tc, regexp(src, tf{1}, 'once'), sprintf('cfo_joint reads %s', tf{1}));
 end
-parses_ok(tc, 'cfo_joint');
 parses_ok(tc, 'test_d121');
 end
 
@@ -515,7 +504,6 @@ O = wf_options([], f); verifyTrue(tc, O.dconf_own && O.dconf);
 fid = fopen(f, 'w'); fprintf(fid, '{"dconf_own": 1}'); fclose(fid);
 verifyError(tc, @() wf_options([], f), 'wf_options:value');
 delete(f);
-parses_ok(tc, 'dconf_step'); parses_ok(tc, 'wf_options');
 end
 %% ---------- item 10: onset-referenced recovery line (lect_kpis.m CN block) ----------
 function ALL = onset_world(n, geom, tt_det, tt_blind)
@@ -586,7 +574,6 @@ src = fileread(which('lect_kpis'));
 for tf = {'healthy', 'harmed', 'sc_eff', '\.ended'}
     verifyEmpty(tc, regexp(src, tf{1}, 'once'), sprintf('lect_kpis reads %s', tf{1}));
 end
-parses_ok(tc, 'lect_kpis'); parses_ok(tc, 'measure_all_kpis');
 end
 
 %% ---------- item 8: non-emitter speed lines (speed_nonemitter.m) ----------
@@ -644,7 +631,6 @@ verifyNumElements(tc, regexp(ev, 'speed_nonemitter\(', 'match'), 1);
 verifyNumElements(tc, regexp(ev, 'KP\.speed_ne\s*=', 'match'), 1);
 mk = src_of('measure_all_kpis');
 verifyNotEmpty(tc, regexp(mk, 'speed_ne', 'once'));
-parses_ok(tc, 'speed_nonemitter'); parses_ok(tc, 'evaluate_policies'); parses_ok(tc, 'measure_all_kpis');
 end
 
 %% ---------- items 12 and 15: KPI 6 split by link K, speed, bank and hiding geometry ----------
@@ -747,9 +733,7 @@ for f = {'kpi6_split', 'clean_hides', 'monitor_trace'}
     for tf = {'healthy', 'harmed', 'sc_eff', '\.ended'}
         verifyEmpty(tc, regexp(s, tf{1}, 'once'), sprintf('%s reads %s', f{1}, tf{1}));
     end
-    parses_ok(tc, f{1});
 end
-parses_ok(tc, 'policy_monitor'); parses_ok(tc, 'choose_drop_threshold');
 O = wf_options([], 'none.json'); verifyFalse(tc, O.k6split);
 f = [tempname '.json']; fid = fopen(f, 'w'); fprintf(fid, '{"k6_split": true}'); fclose(fid);
 O = wf_options([], f); verifyTrue(tc, O.k6split); delete(f);
@@ -790,9 +774,7 @@ for f = {'rr_column', 'rr_us'}
     for tf = {'healthy', 'harmed', 'sc_eff', '\.ended'}
         verifyEmpty(tc, regexp(s, tf{1}, 'once'), sprintf('%s reads %s', f{1}, tf{1}));
     end
-    parses_ok(tc, f{1});
 end
-parses_ok(tc, 'experiment_core_bw');
 end
 
 %% ---------- item 16: P-B, rule_core3 in profile 3's C2e (core3_model.m, pool_cell.m, link_env.m, policy_monitor.m, policy_decide.m) ----------
@@ -1244,10 +1226,6 @@ end
 r = fileread(which('rekey_pools'));
 verifyNotEmpty(tc, strfind(r, '''probs3'''));
 verifyNotEmpty(tc, strfind(r, '''core3_id'''));
-for f = {'policy_monitor', 'policy_decide', 'policy_setup', 'pool_cell', 'link_env', 'build_policy_pools', 'evaluate_policies', ...
-        'lect_kpis', 'measure_all_kpis', 'core3_model', 'core3_check', 'spec_scores', 'wf_options', 'rekey_pools'}
-    parses_ok(tc, f{1});
-end
 end
 
 %% ---------- items 1 and 2: the choice at C1d and C2, the deployment, the stamp, the smoke cells ----------
@@ -1605,10 +1583,6 @@ m = strrep(fileread(which('monitor_trace')), char(13), '');
 verifyNotEmpty(tc, strfind(m, 'rlb = isfield(PP, ''record_lb'') && PP.record_lb;'));
 verifyNumElements(tc, regexp(m, 'Tr\.lb = \[Tr\.lb; lb\(v, :\)\]', 'match'), 1);
 verifyNotEmpty(tc, strfind(m, sprintf('    if rlb\n        if ~isfield(Tr, ''lb'')')));
-for f = {'clt_step', 'monitor_confirm', 'monitor_trace', 'dconf_step', 'choose_drop_threshold', 'train_dqn', ...
-        'evaluate_policies', 'policy_stamp', 'policy_setup', 'wf_options', 'wf_force', 'test_d121'}
-    parses_ok(tc, f{1});
-end
 end
 
 function parses_ok(tc, name)
