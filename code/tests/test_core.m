@@ -8842,10 +8842,6 @@ for dw = {'run', 'group'}
 end
 end
 
-function x = ternary_t(c, a, b)
-if c, x = a; else, x = b; end
-end
-
 function test_escalation_on_drop(tc)
 % With PP.esc_drop a confirmed drop alarm read as none escalates out of no_action, its first
 % step the link-budget configuration with the smallest known gain covering the drop; without
@@ -11692,25 +11688,9 @@ if c3, MON.right_core3 = randi(rs, 10, 1, EP.n); end
 end
 
 function d = parent_copy(tc, rel, rev)
-% The file rel as commit rev holds it (default this branch's parent, lect-kpi 394d4da), alone in
-% a folder. An export without .git (the deploy queue's) reads the commit from the repository named
-% by V7_GIT_REPO.
+% parent_copy_rev with the default rev: this branch's parent, lect-kpi 394d4da.
 if nargin < 3, rev = '394d4da'; end
-d = tempname; mkdir(d);
-[~, nm, ext] = fileparts(rel);
-repo = tc.TestData.root;
-[sg, ~] = system(sprintf('git --no-optional-locks -C "%s" rev-parse --git-dir', repo));
-if sg ~= 0 && ~isempty(getenv('V7_GIT_REPO')), repo = getenv('V7_GIT_REPO'); end
-[st, out] = system(sprintf('git --no-optional-locks -C "%s" show %s:%s > "%s"', repo, rev, rel, ...
-    fullfile(d, [nm ext])));
-assertEqual(tc, st, 0, sprintf('git show %s:%s failed: %s', rev, rel, out));
-end
-
-function fixture_off(d, fn)
-% Removes a parent-commit folder from the path and the disk (once).
-if contains(path, d), rmpath(d); end
-clear(fn);
-if isfolder(d), rmdir(d, 's'); end
+d = parent_copy_rev(tc, rel, rev);
 end
 
 function b = fn_text(txt, name)
@@ -12404,10 +12384,6 @@ pause(1.1); save('params.mat', 'params');
 verifyEqual(tc, run_cache('inputs', {a, b}), i4, 'the same params saved again');
 params.n_rx = 4; save('params.mat', 'params');
 verifyNotEqual(tc, run_cache('inputs', {a, b}), i4, 'params changed');
-end
-
-function write_json(f, s)
-fid = fopen(f, 'w'); fprintf(fid, '%s', s); fclose(fid);
 end
 
 function test_run_cache_wiring(tc)

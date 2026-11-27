@@ -15,6 +15,7 @@ function setupOnce(tc)
 tc.TestData.root = fileparts(fileparts(fileparts(mfilename('fullpath'))));
 addpath(fullfile(tc.TestData.root, 'code'));
 setup_paths;
+addpath(fullfile(tc.TestData.root, 'code', 'tests', 'helpers'));
 addpath(fullfile(tc.TestData.root, 'code', 'dev'));
 tc.TestData.base = 'f6f6e03';                            % the branch's base (d108-edge, TIP3's lineage)
 tc.TestData.cwd = pwd;
@@ -126,7 +127,7 @@ Zc = fuse_classes('windows', S, P, X.N, X.PK.cues);
 Xc = fuse_classes('extra', S, X.N, X.PK.cues);
 Fc = fuse_classes('fit', Zc, X.yt, X.C, 1e-3);
 [pc, kc] = fuse_classes('apply', Fc, Zc);
-d = parent_copy(tc, 'code/detection/fuse_classes.m', tc.TestData.base);
+d = parent_copy_rev(tc, 'code/detection/fuse_classes.m', tc.TestData.base);
 addpath(d, '-begin'); clear fuse_classes
 c0 = onCleanup(@() fixture_off(d, 'fuse_classes')); %#ok<NASGU>
 verifyEqual(tc, which('fuse_classes'), fullfile(d, 'fuse_classes.m'));
@@ -299,7 +300,7 @@ yc = yt; h = rand(rs, n, 1) < 0.2; yc(h) = randi(rs, 5, sum(h), 1);
 above = rand(rs, n, 1) < 0.7; low = repelem(rand(rs, 40, 1) < 0.3, 10);
 run_all = @() adopt_calls(run, yt, ya, yb, yc, above, low, cls);
 a = run_all();
-d = parent_copy(tc, 'code/detection/fusion_adopt.m', tc.TestData.base);
+d = parent_copy_rev(tc, 'code/detection/fusion_adopt.m', tc.TestData.base);
 addpath(d, '-begin'); clear fusion_adopt
 c0 = onCleanup(@() fixture_off(d, 'fusion_adopt')); %#ok<NASGU>
 verifyEqual(tc, which('fusion_adopt'), fullfile(d, 'fusion_adopt.m'));
@@ -460,7 +461,7 @@ verifyEqual(tc, fieldnames(P)', {'name', 'cues', 'N', 'lambda', 'target_age', 'l
 verifyEqual(tc, fusion_rev_id('enlarged', P), 'd91_branch_evidence_enlarged');
 verifyEqual(tc, fusion_rev_id('validation', struct()), 'd91_branch_evidence_validation');
 verifyEqual(tc, fusion_rev_id('enlarged'), fusion_rev_id('enlarged', fusion_pick()));
-d = parent_copy(tc, 'code/detection/fusion_pick.m', tc.TestData.base);
+d = parent_copy_rev(tc, 'code/detection/fusion_pick.m', tc.TestData.base);
 dp = load_parent_pick(d);
 verifyTrue(tc, isequal(dp, P));
 Q = fusion_pick('LBH+CFAR');
@@ -519,12 +520,12 @@ fixture_off(d, 'fusion_pick');                                                  
 verifyTrue(tc, strcmp(L.fusion_rev, fusion_rev_id('enlarged')));
 verifyTrue(tc, isequal(rmfield(L.deployed_pick, 'check'), fusion_pick()));
 verifyEqual(tc, ds_in(wf), 'deployed');
-p = parent_copy(tc, 'code/detection/eval_detector.m', tc.TestData.base);
+p = parent_copy_rev(tc, 'code/detection/eval_detector.m', tc.TestData.base);
 a = strrep(fileread(fullfile(p, 'eval_detector.m')), sprintf('\r'), '');
 b = strrep(fileread(which('eval_detector')), sprintf('\r'), '');
 g = @(s) s(min(strfind(s, 'if fusion_nogo(''check'')')):min(strfind(s, 'Dt = load(''data/trained_detector.mat'', ''trained_at'');')));
 verifyEqual(tc, g(b), g(a));
-q = parent_copy(tc, 'code/detection/select_fusion.m', tc.TestData.base);
+q = parent_copy_rev(tc, 'code/detection/select_fusion.m', tc.TestData.base);
 a = strrep(fileread(fullfile(q, 'select_fusion.m')), sprintf('\r'), '');
 b = strrep(fileread(which('select_fusion')), sprintf('\r'), '');
 g = @(s) s(min(strfind(s, 'assert(~ENL || isequal(PK, fusion_pick())')):min(strfind(s, 'SMK = exist(''SMOKE''')));
@@ -568,7 +569,7 @@ w = fullfile(tc.TestData.tmp, 'dstate'); mkdir(fullfile(w, 'data'));
 P0 = fusion_pick(''); cf = {[], [1 2 3]}; st = cell(1, 2);
 for i = 1:2, ds_record(w, P0, cf{i}); st{i} = ds_in(w); end
 verifyEqual(tc, st, {'deployed', 'none'});
-d = parent_copy(tc, 'code/detection/deploy_state.m', tc.TestData.base);
+d = parent_copy_rev(tc, 'code/detection/deploy_state.m', tc.TestData.base);
 addpath(d, '-begin'); clear deploy_state
 c0 = onCleanup(@() fixture_off(d, 'deploy_state')); %#ok<NASGU>
 verifyEqual(tc, which('deploy_state'), fullfile(d, 'deploy_state.m'));
@@ -604,7 +605,7 @@ rs = RandStream('mt19937ar', 'Seed', 3);
 num = randi(rs, 20, 1, 60); den = 20 * ones(1, 60); cl = 1:60; g = double((1:60) > 25);
 [m, lo, hi, v] = boot_cluster(num, den, cl, 500, 4);
 [m1, lo1, hi1, v1] = boot_cluster(num, den, cl, 500, 4, []);
-d = parent_copy(tc, 'code/evaluation/boot_cluster.m', tc.TestData.base);
+d = parent_copy_rev(tc, 'code/evaluation/boot_cluster.m', tc.TestData.base);
 addpath(d, '-begin'); clear boot_cluster
 c0 = onCleanup(@() fixture_off(d, 'boot_cluster')); %#ok<NASGU>
 verifyEqual(tc, which('boot_cluster'), fullfile(d, 'boot_cluster.m'));
@@ -880,26 +881,6 @@ end
 
 function P = softmax_rows(A)
 A = A - max(A, [], 2); P = exp(A); P = P ./ sum(P, 2);
-end
-
-function d = parent_copy(tc, rel, rev)
-% The file rel as commit rev holds it, alone in a folder. An export without .git (the deploy
-% queue's) reads the commit from the repository named by V7_GIT_REPO.
-d = tempname; mkdir(d);
-[~, nm, ext] = fileparts(rel);
-repo = tc.TestData.root;
-[sg, ~] = system(sprintf('git --no-optional-locks -C "%s" rev-parse --git-dir', repo));
-if sg ~= 0 && ~isempty(getenv('V7_GIT_REPO')), repo = getenv('V7_GIT_REPO'); end
-[st, out] = system(sprintf('git --no-optional-locks -C "%s" show %s:%s > "%s"', repo, rev, rel, ...
-    fullfile(d, [nm ext])));
-assertEqual(tc, st, 0, sprintf('git show %s:%s failed: %s', rev, rel, out));
-end
-
-function fixture_off(d, fn)
-% Removes a parent-commit folder from the path and the disk (once).
-if contains(path, d), rmpath(d); end
-clear(fn);
-if isfolder(d), rmdir(d, 's'); end
 end
 
 function h = lf_sha(f)

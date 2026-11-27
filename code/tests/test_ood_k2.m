@@ -14,6 +14,7 @@ function setupOnce(tc)
 tc.TestData.root = fileparts(fileparts(fileparts(mfilename('fullpath'))));
 addpath(fullfile(tc.TestData.root, 'code'));
 setup_paths;
+addpath(fullfile(tc.TestData.root, 'code', 'tests', 'helpers'));
 tc.TestData.cwd = pwd;
 tc.TestData.tmp = tempname; mkdir(tc.TestData.tmp); cd(tc.TestData.tmp);
 end
@@ -27,7 +28,7 @@ function test_loto_split_unchanged(tc)
 % ood_loto_split.m's folds are the parent commit's bit for bit; its masks are the fold's
 % frames; without a reading set it gives the same folds and no te.
 [sp, fresh] = loto_world();
-d = parent_copy(tc, 'code/detection/ood_loto_split.m', base_rev());
+d = parent_copy_rev(tc, 'code/detection/ood_loto_split.m', base_rev());
 addpath(d, '-begin'); clear ood_loto_split
 cl = onCleanup(@() fixture_off(d, 'ood_loto_split')); %#ok<NASGU>
 verifyEqual(tc, which('ood_loto_split'), fullfile(d, 'ood_loto_split.m'));
@@ -214,7 +215,7 @@ full = ood_cue('fill', S.run, S.pos) >= NW;
 c = {'C1', 'C2', 'C3'}; U = cell(1, 3);
 for j = 1:3, U{j} = toy_model(S, X, full, s0, y, c{j}, N, Ns, NW); end
 Nw = u_readings(U, s0, X, full);
-d = parent_copy(tc, 'code/detection/unk_stat.m', '352cb58');
+d = parent_copy_rev(tc, 'code/detection/unk_stat.m', '352cb58');
 addpath(d, '-begin'); clear unk_stat
 cl = onCleanup(@() fixture_off(d, 'unk_stat')); %#ok<NASGU>
 verifyEqual(tc, which('unk_stat'), fullfile(d, 'unk_stat.m'));
@@ -246,7 +247,7 @@ function test_monitor_off_bit_identical(tc)
 % statistic is the parent's.
 [S, P, s0, y] = toy_split(3, 21);
 PP = mon_pp(toy_fusion(S, P, y), 12);
-d = parent_copy(tc, 'code/decision/policy_monitor.m', base_rev());
+d = parent_copy_rev(tc, 'code/decision/policy_monitor.m', base_rev());
 addpath(d, '-begin'); clear policy_monitor
 cl = onCleanup(@() fixture_off(d, 'policy_monitor')); %#ok<NASGU>
 verifyEqual(tc, which('policy_monitor'), fullfile(d, 'policy_monitor.m'));
@@ -258,7 +259,7 @@ verifyTrue(tc, isequaln(Oo, On));
 verifyFalse(tc, isfield(On.M{1}, 'unk'));
 verifyTrue(tc, any(strcmp(On.cls, 'unknown')) && any(~strcmp(On.cls, 'unknown')));
 v = sort(randn(RandStream('mt19937ar', 'Seed', 5), 500, 1));
-d2 = parent_copy(tc, 'code/decision/unk_threshold.m', base_rev());
+d2 = parent_copy_rev(tc, 'code/decision/unk_threshold.m', base_rev());
 addpath(d2, '-begin'); clear unk_threshold
 cl2 = onCleanup(@() fixture_off(d2, 'unk_threshold')); %#ok<NASGU>
 t0 = [unk_threshold(v, 0.95), unk_threshold(v, 0.99)];
@@ -827,7 +828,7 @@ pj = repelem(4:5, 4); pw = repmat([1 WIN], 1, 2); MpT = repmat(0.1 * (1:8), 2, 1
 NEST = struct('auroc', [0.84 0.86], 'fpr95', [0.31 0.33], 'auroc_val', [0.8 0.8], 'pick', {{'last over 5', 'last over 5'}}); %#ok<NASGU>
 TEST_SET = 'second test set'; %#ok<NASGU>
 save('results/ood_detection.mat', 'R', 'SC', 'sel', 'sel_win', 'NEST', 'WIN', 'RETAIN', 'MpV', 'MpT', 'FpT', 'pj', 'pw', 'TEST_SET');
-dp = parent_copy(tc, 'code/evaluation/measure_all_kpis.m', base_rev());
+dp = parent_copy_rev(tc, 'code/evaluation/measure_all_kpis.m', base_rev());
 addpath(dp, '-begin'); clear measure_all_kpis
 cl = onCleanup(@() fixture_off(dp, 'measure_all_kpis')); %#ok<NASGU>
 verifyEqual(tc, which('measure_all_kpis'), fullfile(dp, 'measure_all_kpis.m'));
@@ -1121,33 +1122,9 @@ fid = fopen(f, 'r'); h = fread(fid, 116, '*char')'; fclose(fid);
 y = contains(h, 'MATLAB 7.3');
 end
 
-function write_text(f, s)
-fid = fopen(f, 'w'); fprintf(fid, '%s', s); fclose(fid);
-end
-
 function commit_text(d, f, s)
 % Writes s to f in the repository d and commits it.
 write_text(fullfile(d, f), s);
 g = sprintf('git -C "%s" ', d);
 system([g 'add -- "' f '"']); system([g '-c user.name=t -c user.email=t@t commit -q -m r']);
-end
-
-function d = parent_copy(tc, rel, rev)
-% The file rel as commit rev holds it, alone in a folder. An export without .git (the deploy
-% queue's) reads the commit from the repository named by V7_GIT_REPO.
-d = tempname; mkdir(d);
-[~, nm, ext] = fileparts(rel);
-repo = tc.TestData.root;
-[sg, ~] = system(sprintf('git --no-optional-locks -C "%s" rev-parse --git-dir', repo));
-if sg ~= 0 && ~isempty(getenv('V7_GIT_REPO')), repo = getenv('V7_GIT_REPO'); end
-[st, out] = system(sprintf('git --no-optional-locks -C "%s" show %s:%s > "%s"', repo, rev, rel, ...
-    fullfile(d, [nm ext])));
-assertEqual(tc, st, 0, sprintf('git show %s:%s failed: %s', rev, rel, out));
-end
-
-function fixture_off(d, fn)
-% Removes a parent-commit folder from the path and the disk (once).
-if contains(path, d), rmpath(d); end
-clear(fn);
-if isfolder(d), rmdir(d, 's'); end
 end

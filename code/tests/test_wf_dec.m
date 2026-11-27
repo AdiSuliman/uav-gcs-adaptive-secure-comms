@@ -64,7 +64,7 @@ function test_monitor_parity(tc)
 % policy_monitor.m: without the fields, and with confirm_drop empty and s1_gate and release_m false,
 % every M and memory of the base commit's monitor, cycle by cycle; no new memory field and no new M field.
 [PP, X] = trace_world();
-d = parent_copy(tc, 'code/decision/policy_monitor.m', tc.TestData.base);
+d = parent_copy_rev(tc, 'code/decision/policy_monitor.m', tc.TestData.base);
 addpath(d, '-begin'); clear policy_monitor
 cl0 = onCleanup(@() fixture_off(d, 'policy_monitor')); %#ok<NASGU>
 verifyEqual(tc, which('policy_monitor'), fullfile(d, 'policy_monitor.m'));
@@ -95,7 +95,7 @@ Rn = cell(1, numel(kinds)); Rf = Rn;
 for k = 1:numel(kinds)
     Rn{k} = decide_run(kinds{k}, PP, X, opts{k}); Rf{k} = decide_run(kinds{k}, P2, X, opts{k});
 end
-d = parent_copy(tc, 'code/decision/policy_decide.m', tc.TestData.base);
+d = parent_copy_rev(tc, 'code/decision/policy_decide.m', tc.TestData.base);
 addpath(d, '-begin'); clear policy_decide
 cl0 = onCleanup(@() fixture_off(d, 'policy_decide')); %#ok<NASGU>
 verifyEqual(tc, which('policy_decide'), fullfile(d, 'policy_decide.m'));
@@ -131,7 +131,7 @@ end, end, end, end
 [c6, a6] = monitor_confirm(Tr, 'class_cusum', 18, [5 5], [2 6], []);
 newm = {c4, a4, c5, a5, c6, a6};
 verifyEqual(tc, {c6, a6}, {c5, a5});                                    % an empty cdr is none
-d = parent_copy(tc, 'code/decision/rule_based_policy.m', tc.TestData.base);
+d = parent_copy_rev(tc, 'code/decision/rule_based_policy.m', tc.TestData.base);
 addpath(d, '-begin'); clear rule_based_policy
 cl0 = onCleanup(@() fixture_off(d, 'rule_based_policy')); %#ok<NASGU>
 old = cell(0, 2);
@@ -141,7 +141,7 @@ for c = cls, for dg = [false true], for gn = [0 9], for dr = [false true]
 end, end, end, end
 fixture_off(d, 'rule_based_policy');
 verifyEqual(tc, new, old);
-d = parent_copy(tc, 'code/decision/monitor_confirm.m', tc.TestData.base);
+d = parent_copy_rev(tc, 'code/decision/monitor_confirm.m', tc.TestData.base);
 addpath(d, '-begin'); clear monitor_confirm
 cl1 = onCleanup(@() fixture_off(d, 'monitor_confirm')); %#ok<NASGU>
 [c4, a4] = monitor_confirm(Tr, 'class_cusum', 18, [5 5]);
@@ -166,7 +166,7 @@ S = struct('alarm_mode', 'class_drop', 'confirm', [3 3], 'drop_db', 4, 'maha_thr
 Q = struct('deployed', 'dqn_esc', 'alarm_mode', 'class_drop', 'confirm', [2 2], 'drop_db', 4, 'det_id', 'x', ...
     'maha_thr', -1, 'dec', S, 'rule_sel', S);
 s1 = policy_stamp(Q);
-d = parent_copy(tc, 'code/decision/policy_stamp.m', tc.TestData.base);
+d = parent_copy_rev(tc, 'code/decision/policy_stamp.m', tc.TestData.base);
 addpath(d, '-begin'); clear policy_stamp
 cl0 = onCleanup(@() fixture_off(d, 'policy_stamp')); %#ok<NASGU>
 s0 = policy_stamp(Q);
@@ -469,7 +469,7 @@ end
 function test_s1g_static(tc)
 % rule_core_policy.m is the base commit's byte for byte; the gate and the release read monitor fields and
 % settings only, never a truth field (healthy, harmed, sc_eff, ended); the harm field has one writer.
-d = parent_copy(tc, 'code/decision/rule_core_policy.m', '7bc9bfa');   % core-bw-rule-fix's tip: the base's file plus PP.core_blind's argument
+d = parent_copy_rev(tc, 'code/decision/rule_core_policy.m', '7bc9bfa');   % core-bw-rule-fix's tip: the base's file plus PP.core_blind's argument
 a = strrep(fileread(fullfile(d, 'rule_core_policy.m')), char(13), '');
 b = strrep(fileread(which('rule_core_policy')), char(13), '');
 rmdir(d, 's');
@@ -895,15 +895,6 @@ verifyNotEmpty(tc, strfind(src, 'if isfield(P.KP, ''ebno_lines''), det = [det, P
 end
 
 %% ---------- helpers ----------
-function PP = mon_pp()
-% Monitor settings of the tests: the pools' configurations and classes, known gains.
-A = policy_actions();
-cls = {'none', 'jamming', 'noise_burst', 'reactive_jamming', 'path_loss', 'spoofing', 'antenna_fault', ...
-    'benign_interference', 'sweeping_jammer', 'tone_jamming', 'airframe_shadowing'};
-g = 6 * contains(A, 'power_control') + 3 * contains(A, 'rate_reduce');
-PP = struct('actions', {A}, 'classes', {cls}, 'sps', 4, 'bps', 2, 'maha_thr', 0, 'cfg_gain_db', g);
-end
-
 function o = mk_obs(PP, lb, e, qi, link, cls, occ)
 % One frame of one episode: log10 BER lb, measured Eb/N0 estimate e (SINR, no interference over thermal),
 % quiet-slot interference qi [dB], class cls with probability 1, received with configuration link, an idle
@@ -1089,28 +1080,4 @@ Off.on.cost_end = Off.off.cost_end - 5 + mod(1:n, 2);
 Per = struct('off', ep(), 'on', ep(), 'thr', {thr}, 'cl', cl);
 sw = zeros(1, 1800); sw(1:50) = 1;
 Cln = struct('sw_off', sw, 'sw_on', sw, 'T', 30, 'period_ms', 20);
-end
-
-function write_text(f, s)
-fid = fopen(f, 'w'); fprintf(fid, '%s', s); fclose(fid);
-end
-
-function d = parent_copy(tc, rel, rev)
-% The file rel as commit rev holds it, alone in a folder. An export without .git (the deploy
-% queue's) reads the commit from the repository named by V7_GIT_REPO.
-d = tempname; mkdir(d);
-[~, nm, ext] = fileparts(rel);
-repo = tc.TestData.root;
-[sg, ~] = system(sprintf('git --no-optional-locks -C "%s" rev-parse --git-dir', repo));
-if sg ~= 0 && ~isempty(getenv('V7_GIT_REPO')), repo = getenv('V7_GIT_REPO'); end
-[st, out] = system(sprintf('git --no-optional-locks -C "%s" show %s:%s > "%s"', repo, rev, rel, ...
-    fullfile(d, [nm ext])));
-assertEqual(tc, st, 0, sprintf('git show %s:%s failed: %s', rev, rel, out));
-end
-
-function fixture_off(d, fn)
-% Removes a parent-commit folder from the path and the disk (once).
-if contains(path, d), rmpath(d); end
-clear(fn);
-if isfolder(d), rmdir(d, 's'); end
 end

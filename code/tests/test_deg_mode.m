@@ -12,6 +12,7 @@ function setupOnce(tc)
 tc.TestData.root = fileparts(fileparts(fileparts(mfilename('fullpath'))));
 addpath(fullfile(tc.TestData.root, 'code'));
 setup_paths;
+addpath(fullfile(tc.TestData.root, 'code', 'tests', 'helpers'));
 tc.TestData.cwd = pwd;
 tc.TestData.tmp = tempname; mkdir(tc.TestData.tmp); cd(tc.TestData.tmp);
 mkdir('data');
@@ -32,7 +33,7 @@ function test_ratio_bit_identical(tc)
 % M and memory bit for bit, cycle by cycle, on a trace with degradation, a drop, hostile
 % classes, a coded link and changes that reach the link one cycle later.
 [PP, X] = trace_world();
-d = parent_copy(tc, 'code/decision/policy_monitor.m', '899e1c6');
+d = parent_copy_rev(tc, 'code/decision/policy_monitor.m', '899e1c6');
 addpath(d, '-begin'); clear policy_monitor
 cl0 = onCleanup(@() fixture_off(d, 'policy_monitor')); %#ok<NASGU>
 verifyEqual(tc, which('policy_monitor'), fullfile(d, 'policy_monitor.m'));
@@ -362,7 +363,7 @@ S = struct('alarm_mode', 'class_drop', 'confirm', [3 3], 'drop_db', 4, 'maha_thr
 Q = struct('deployed', 'dqn_esc', 'alarm_mode', 'class_drop', 'confirm', [2 2], 'drop_db', 4, 'det_id', 'x', ...
     'maha_thr', -1, 'dec', S, 'rule_sel', S);
 s1 = policy_stamp(Q);
-d = parent_copy(tc, 'code/decision/policy_stamp.m', '899e1c6');
+d = parent_copy_rev(tc, 'code/decision/policy_stamp.m', '899e1c6');
 addpath(d, '-begin'); clear policy_stamp
 cl0 = onCleanup(@() fixture_off(d, 'policy_stamp')); %#ok<NASGU>
 s0 = policy_stamp(Q);
@@ -474,15 +475,6 @@ CFG = cfg; SMOKE = smoke; %#ok<NASGU>
 choose_drop_threshold;
 end
 
-function PP = mon_pp()
-% Monitor settings of the tests: the pools' configurations and classes, known gains.
-A = policy_actions();
-cls = {'none', 'jamming', 'noise_burst', 'reactive_jamming', 'path_loss', 'spoofing', 'antenna_fault', ...
-    'benign_interference', 'sweeping_jammer', 'tone_jamming', 'airframe_shadowing'};
-g = 6 * contains(A, 'power_control') + 3 * contains(A, 'rate_reduce');
-PP = struct('actions', {A}, 'classes', {cls}, 'sps', 4, 'bps', 2, 'maha_thr', 0, 'cfg_gain_db', g);
-end
-
 function o = mk_obs(PP, lb, e, qi, link)
 % One frame: log10 BER lb, measured Eb/N0 estimate e (SINR, no interference over thermal),
 % quiet-slot interference qi [dB], class none, received with configuration link.
@@ -545,28 +537,4 @@ for s = 1:2
     CV.pools{1, s, na} = struct('run', repelem(runs, 40)', 'feat', F);
 end
 fit = clean_halves(runs);
-end
-
-function write_text(f, s)
-fid = fopen(f, 'w'); fprintf(fid, '%s', s); fclose(fid);
-end
-
-function d = parent_copy(tc, rel, rev)
-% The file rel as commit rev holds it, alone in a folder. An export without .git (the deploy
-% queue's) reads the commit from the repository named by V7_GIT_REPO.
-d = tempname; mkdir(d);
-[~, nm, ext] = fileparts(rel);
-repo = tc.TestData.root;
-[sg, ~] = system(sprintf('git --no-optional-locks -C "%s" rev-parse --git-dir', repo));
-if sg ~= 0 && ~isempty(getenv('V7_GIT_REPO')), repo = getenv('V7_GIT_REPO'); end
-[st, out] = system(sprintf('git --no-optional-locks -C "%s" show %s:%s > "%s"', repo, rev, rel, ...
-    fullfile(d, [nm ext])));
-assertEqual(tc, st, 0, sprintf('git show %s:%s failed: %s', rev, rel, out));
-end
-
-function fixture_off(d, fn)
-% Removes a parent-commit folder from the path and the disk (once).
-if contains(path, d), rmpath(d); end
-clear(fn);
-if isfolder(d), rmdir(d, 's'); end
 end

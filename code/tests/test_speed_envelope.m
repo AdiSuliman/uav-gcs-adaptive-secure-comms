@@ -15,6 +15,7 @@ function setupOnce(tc)
 tc.TestData.root = fileparts(fileparts(fileparts(mfilename('fullpath'))));
 addpath(fullfile(tc.TestData.root, 'code'));
 setup_paths;
+addpath(fullfile(tc.TestData.root, 'code', 'tests', 'helpers'));
 tc.TestData.cwd = pwd;
 tc.TestData.tmp = tempname; mkdir(tc.TestData.tmp); cd(tc.TestData.tmp);
 end
@@ -567,7 +568,7 @@ function test_wiring_measure_all_kpis(tc)
 % The union reading enters the KPI 7 lines only when the file holds it, and decides the speed
 % status only in the verdict mode. measure_all_kpis.m changed after 8cfb172 only by the print-only ports (765389a,
 % held by test_kpi_print against 8cfb172), so the check reads 8cfb172's copy.
-d = parent_copy(tc, 'code/evaluation/measure_all_kpis.m', '765389a'); cl = onCleanup(@() rmdir(d, 's')); %#ok<NASGU>
+d = parent_copy_rev(tc, 'code/evaluation/measure_all_kpis.m', '765389a'); cl = onCleanup(@() rmdir(d, 's')); %#ok<NASGU>
 verifyEqual(tc, strrep(fileread(fullfile(d, 'measure_all_kpis.m')), char(13), ''), ...
     strrep(fileread(fullfile(tc.TestData.root, 'code', 'evaluation', 'measure_all_kpis.m')), char(13), ''), ...
     'measure_all_kpis.m is 765389a''s');
@@ -609,10 +610,6 @@ verifyEmpty(tc, intersect(other, [v w]));
 end
 
 %% ---------- helpers ----------
-function write_json(f, s)
-fid = fopen(f, 'w'); fprintf(fid, '%s', s); fclose(fid);
-end
-
 function p = base_params(nrx)
 % The default params of this checkout (init_params.m) with nrx receive antennas as profile.json
 % states them (profile 3: 4); without the argument the test folder holds no profile.json.
@@ -806,13 +803,13 @@ function check_inserts(tc, rel, blk, cur)
 % (237e9f0, tip3-lb before wf-spd was merged) holds the lines before and after side by side, and the file holds the added lines
 % between them, once. Anything else the parent holds is untouched by the block. With cur, the file is commit
 % cur's instead of this checkout's.
-d = parent_copy(tc, rel, '237e9f0'); cl = onCleanup(@() rmdir(d, 's')); %#ok<NASGU>
+d = parent_copy_rev(tc, rel, '237e9f0'); cl = onCleanup(@() rmdir(d, 's')); %#ok<NASGU>
 [~, nm, ext] = fileparts(rel);
 old = code_lines(fileread(fullfile(d, [nm ext])));
 if nargin < 4
     new = code_lines(fileread(fullfile(tc.TestData.root, strrep(rel, '/', filesep))));
 else
-    dc = parent_copy(tc, rel, cur); cc = onCleanup(@() rmdir(dc, 's')); %#ok<NASGU>
+    dc = parent_copy_rev(tc, rel, cur); cc = onCleanup(@() rmdir(dc, 's')); %#ok<NASGU>
     new = code_lines(fileread(fullfile(dc, [nm ext])));
 end
 if strcmp([nm ext], 'evaluate_policies.m'), new = new(~contains(new, 'ADP')); end   % the adoption hooks (off by default), held by test_adopt
@@ -837,17 +834,4 @@ function c = code_lines(txt)
 c = strtrim(regexp(txt, '\r?\n', 'split'));
 c = c(~cellfun(@isempty, c));
 c = c(~startsWith(c, '%'));
-end
-
-function d = parent_copy(tc, rel, rev)
-% The file rel as commit rev holds it, alone in a folder. An export without .git (the deploy
-% queue's) reads the commit from the repository named by V7_GIT_REPO.
-d = tempname; mkdir(d);
-[~, nm, ext] = fileparts(rel);
-repo = tc.TestData.root;
-[sg, ~] = system(sprintf('git --no-optional-locks -C "%s" rev-parse --git-dir', repo));
-if sg ~= 0 && ~isempty(getenv('V7_GIT_REPO')), repo = getenv('V7_GIT_REPO'); end
-[st, out] = system(sprintf('git --no-optional-locks -C "%s" show %s:%s > "%s"', repo, rev, rel, ...
-    fullfile(d, [nm ext])));
-assertEqual(tc, st, 0, sprintf('git show %s:%s failed: %s', rev, rel, out));
 end

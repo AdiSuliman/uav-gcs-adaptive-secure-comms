@@ -833,10 +833,6 @@ ADP = adopt_options([]); %#ok<NASGU>                           % the script sets
 run(fullfile(d, 'policy_names_block.m'));
 end
 
-function write_text(f, s)
-fid = fopen(f, 'w'); fprintf(fid, '%s', s); fclose(fid);
-end
-
 function PP = lb_world(mode, drop_db)
 % The pools' settings of the tests: two classes, known gains of 6.5 dB for power_control (the
 % power step in the received field) and 3.5 dB for rate_reduce (processing gain), the
@@ -948,10 +944,6 @@ if isempty(i), t = ''; return; end
 r = src(i+1:end);
 j = regexp(r(2:end), '\nfunction ', 'once');
 if isempty(j), t = r; else, t = r(1:j); end
-end
-
-function x = ternary_t(c, a, b)
-if c, x = a; else, x = b; end
 end
 
 function d = parent_dir(tc, rev, rels)

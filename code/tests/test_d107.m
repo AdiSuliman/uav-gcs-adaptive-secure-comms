@@ -13,6 +13,7 @@ function setupOnce(tc)
 tc.TestData.root = fileparts(fileparts(fileparts(mfilename('fullpath'))));
 addpath(fullfile(tc.TestData.root, 'code'));
 setup_paths;
+addpath(fullfile(tc.TestData.root, 'code', 'tests', 'helpers'));
 tc.TestData.base = 'df5cb30';                                    % the merge's first parent: tip3-lb with wf-lb and wf-spd
 tc.TestData.pb = {'9e6b7c8', 'ab3410f'};                         % wf-pb (D121 item 16): its parent and its tip
 end
@@ -124,7 +125,7 @@ verifyEqual(tc, m4, mean(x), 'AbsTol', 1e-12); verifyEmpty(tc, q4);
 [~, lb4, ub4] = paired_stats('boot', x, ones(1, 300), 1000, 9);
 verifyTrue(tc, isnan(lb4) && isnan(ub4));
 % the parent's 'boot'
-d = parent_copy(tc, 'code/evaluation/paired_stats.m', tc.TestData.base);
+d = parent_copy_rev(tc, 'code/evaluation/paired_stats.m', tc.TestData.base);
 addpath(d, '-begin'); clear paired_stats
 cl0 = onCleanup(@() fixture_off(d, 'paired_stats')); %#ok<NASGU>
 verifyEqual(tc, which('paired_stats'), fullfile(d, 'paired_stats.m'));
@@ -343,7 +344,7 @@ end
 function test_select_run_off_is_the_parent_and_admitted_runs_are_plain_dqn(tc)
 % select_run with no third argument is the parent commit's function (the same candidates, pick
 % and rule on a set of runs); from a_from on a run is a candidate without the escalation only.
-d0 = parent_copy(tc, 'code/decision/train_dqn.m', tc.TestData.base);
+d0 = parent_copy_rev(tc, 'code/decision/train_dqn.m', tc.TestData.base);
 cl0 = onCleanup(@() rmdir(d0, 's')); %#ok<NASGU>
 [fold, d1] = probe_select(fileread(fullfile(d0, 'train_dqn.m')), 'sel_probe_old_d107');
 cl1 = onCleanup(@() fixture_off(d1, 'sel_probe_old_d107')); %#ok<NASGU>
@@ -388,7 +389,7 @@ S = struct('rule_mmse_db', 6, 'rule_slot', true, 'rule_dwell', 'run', 'esc_drop'
 Q = struct('deployed', 'dqn', 'alarm_mode', 'class_drop', 'confirm', [2 2], 'drop_db', 4, 'det_id', 'x', ...
     'maha_thr', -1, 'dec', S, 'rule_sel', S);
 s1 = policy_stamp(Q);
-d = parent_copy(tc, 'code/decision/policy_stamp.m', tc.TestData.base);
+d = parent_copy_rev(tc, 'code/decision/policy_stamp.m', tc.TestData.base);
 addpath(d, '-begin'); clear policy_stamp
 cl0 = onCleanup(@() fixture_off(d, 'policy_stamp')); %#ok<NASGU>
 verifyEqual(tc, which('policy_stamp'), fullfile(d, 'policy_stamp.m'));
@@ -421,7 +422,7 @@ function test_train_dqn_off_view_is_the_parent(tc)
 % With the switch off the script is the parent commit's: the parent's text and the current text
 % with the code that only runs under the switch removed, and its three one-word substitutions
 % undone, are the same text.
-d0 = parent_copy(tc, 'code/decision/train_dqn.m', tc.TestData.base);
+d0 = parent_copy_rev(tc, 'code/decision/train_dqn.m', tc.TestData.base);
 cl0 = onCleanup(@() rmdir(d0, 's')); %#ok<NASGU>
 p = strrep(fileread(fullfile(d0, 'train_dqn.m')), char(13), '');
 c = undo_small(read_lf('train_dqn'), 'train_dqn');
@@ -769,7 +770,7 @@ ex = {'if c3_on, core3_check(PP, ''evaluate_policies''); end', 'evaluate_policie
 % measure_all_kpis.m changed after 8cfb172 only by the print-only ports (765389a, held by test_kpi_print against
 % 8cfb172), so its check reads 8cfb172's copy
 km = 'code/evaluation/measure_all_kpis.m';
-d7 = {parent_copy(tc, km, '765389a'), parent_copy(tc, km, '8cfb172')};
+d7 = {parent_copy_rev(tc, km, '765389a'), parent_copy_rev(tc, km, '8cfb172')};
 cl7 = onCleanup(@() cellfun(@(x) rmdir(x, 's'), d7)); %#ok<NASGU>
 verifyEqual(tc, strrep(fileread(fullfile(d7{1}, 'measure_all_kpis.m')), char(13), ''), ...
     strrep(fileread(fullfile(tc.TestData.root, km)), char(13), ''), 'measure_all_kpis.m is 765389a''s');
@@ -1083,19 +1084,6 @@ function s = read_lf(name)
 s = strrep(fileread(which(name)), char(13), '');
 end
 
-function d = parent_copy(tc, rel, rev)
-% The file rel as commit rev holds it, alone in a folder. An export without .git (the deploy
-% queue's) reads the commit from the repository named by V7_GIT_REPO.
-d = tempname; mkdir(d);
-[~, nm, ext] = fileparts(rel);
-repo = tc.TestData.root;
-[sg, ~] = system(sprintf('git --no-optional-locks -C "%s" rev-parse --git-dir', repo));
-if sg ~= 0 && ~isempty(getenv('V7_GIT_REPO')), repo = getenv('V7_GIT_REPO'); end
-[st, out] = system(sprintf('git --no-optional-locks -C "%s" show %s:%s > "%s"', repo, rev, rel, ...
-    fullfile(d, [nm ext])));
-assertEqual(tc, st, 0, sprintf('git show %s:%s failed: %s', rev, rel, out));
-end
-
 function c = clean_ref_cut(tc, c, nm)
 % The clean-reference stop after the pools' load (D121 D2), cut out: a check that changes no result.
 c = swap_text(tc, c, ['assert(all(isfinite(clean_ber_ref(PP.ebno, ''ber_est''))) && all(isfinite(clean_ber_ref(PP.ebno, ''plr_fec''))), ''' ...
@@ -1114,7 +1102,7 @@ function s = base_with_pb(tc, rel)
 % The file rel as the base commit holds it with wf-pb's change to it (its tip against its parent) merged in,
 % LF only; the base text alone for a file wf-pb leaves alone. A conflict fails the test.
 pb = tc.TestData.pb;
-d = {parent_copy(tc, rel, tc.TestData.base), parent_copy(tc, rel, pb{1}), parent_copy(tc, rel, pb{2})};
+d = {parent_copy_rev(tc, rel, tc.TestData.base), parent_copy_rev(tc, rel, pb{1}), parent_copy_rev(tc, rel, pb{2})};
 cl = onCleanup(@() cellfun(@(x) rmdir(x, 's'), d)); %#ok<NASGU>
 [~, nm, ext] = fileparts(rel);
 f = fullfile(d, [nm ext]);
@@ -1122,13 +1110,6 @@ o = [tempname '.txt']; co = onCleanup(@() delete(o)); %#ok<NASGU>
 [st, out] = system(sprintf('git merge-file -p "%s" "%s" "%s" > "%s"', f{:}, o));
 assertEqual(tc, st, 0, sprintf('git merge-file %s: %s', rel, out));
 s = strrep(fileread(o), char(13), '');
-end
-
-function fixture_off(d, fn)
-% Removes a parent-commit folder from the path and the disk (once).
-if contains(path, d), rmpath(d); end
-clear(fn);
-if isfolder(d), rmdir(d, 's'); end
 end
 
 function [fh, d] = probe_admit(tc, src, name)
@@ -1155,10 +1136,6 @@ function t = guard_d107(cond, on, SEEDS, SMOKE) %#ok<INUSD>
 % The condition text of the seeds guard in train_dqn.m for a switch, seeds and smoke flag.
 FA_NT = struct('on', on); %#ok<NASGU>
 t = eval(cond);
-end
-
-function write_text(f, s)
-fid = fopen(f, 'w'); fprintf(fid, '%s', s); fclose(fid);
 end
 
 function delete_if(f)
