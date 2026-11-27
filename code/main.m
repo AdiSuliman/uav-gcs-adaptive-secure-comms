@@ -124,11 +124,11 @@ RUN.eval_unseen_severity        = false;    % B4s : detector at severities never
 % ---- Phase C: decision layer ----
 RUN.build_policy_pools          = false;    % C1p : frame pools, every cell x configuration x Eb/N0 x geometry (~90-105 h)
 RUN.build_clean_test_pools      = false;    % C1c : clean link on new geometries: validation set and test set for KPI 6, and the off-grid check flights of the edge map (skip when up to date) (~11-13 h)
-RUN.choose_drop_threshold       = false;    % C1d : path_loss alarm threshold from the train pools (< 1 min)
-RUN.train_dqn                   = false;    % C2  : Double DQN + shield, alarm x penalty x gamma x seeds, selection on validation (~12 h)
-RUN.evaluate_policies           = false;    % C2e : every policy on the test pools: single, follower, combined, unknown, clean (~0.5-1.5 h)
-RUN.combo_generalization        = false;    % C2g : combined threats never trained on, leave-one-combination-out (~3.6 h)
-RUN.unknown_threat              = false;    % C2u : unknown threats, a leave-one-threat-out agent per threat (the edge map's unknown path) (~2.5 h)
+RUN.choose_drop_threshold       = false;    % C1d : path_loss alarm threshold from the train pools (~4-8 min)
+RUN.train_dqn                   = false;    % C2  : Double DQN + shield, alarm x penalty x gamma x seeds, selection on validation (~39-49 h)
+RUN.evaluate_policies           = false;    % C2e : every policy on the test pools: single, follower, combined, unknown, clean (~1.7-2.9 h)
+RUN.combo_generalization        = false;    % C2g : combined threats never trained on, leave-one-combination-out (~5.9-6.7 h)
+RUN.unknown_threat              = false;    % C2u : unknown threats, a leave-one-threat-out agent per threat (the edge map's unknown path) (~4.8-5.3 h)
 RUN.threat_gallery              = false;    % GAL : one figure per threat for the report, with the DQN's most frequent response (~5 min)
 
 % ---- Phase SURV: survivability boundary mapping (deliverable 7) ----
