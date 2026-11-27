@@ -10998,9 +10998,8 @@ verifyEmpty(tc, strfind(pl, 'pol(S, ''blind_core'')'));
 Q = struct('agent', [], 'agents', {{}}, 'rule_sel', []);
 [kind, ~, opt] = policy_setup('blind_core', Q, 1, 1, 1, [], 1);
 verifyEqual(tc, kind, 'blind_esc'); verifyTrue(tc, opt.core);
-st = system(sprintf('git --no-optional-locks -C "%s" cat-file -e d4623ed', tc.TestData.root));
-assumeEqual(tc, st, 0, 'git or the parent commit is not available here');
-[~, old] = system(sprintf('git --no-optional-locks -C "%s" show d4623ed:code/decision/experiment_core_bw.m', tc.TestData.root));
+d0 = parent_copy_rev(tc, 'code/decision/experiment_core_bw.m', 'd4623ed'); c0 = onCleanup(@() rmdir(d0, 's')); %#ok<NASGU>
+old = fileread(fullfile(d0, 'experiment_core_bw.m'));
 for f = {'plr_threshold', 'read_recoverable', 'recoverable_mask', 'get_set', 'pol', 'qstat'}
     verifyNotEmpty(tc, fn_text(src, f{1}), f{1});
     verifyEqual(tc, fn_text(src, f{1}), fn_text(old, f{1}), f{1});
@@ -11069,8 +11068,6 @@ function test_band_core3_off_identical(tc)
 % Liu and detector lines; with probs3 in the pools and the observations every one of them is
 % unchanged.
 REV = '7c5ad4c';
-st = system(sprintf('git --no-optional-locks -C "%s" cat-file -e %s', tc.TestData.root, REV));
-assumeEqual(tc, st, 0, 'git or the parent commit is not available here');
 fns = {'pool_cell', 'link_env', 'policy_monitor', 'policy_decide'};
 old = core3_parent(tc, fns, REV);
 cl0 = onCleanup(@() core3_off(old, fns)); %#ok<NASGU>
@@ -11156,7 +11153,8 @@ verifyTrue(tc, isequaln(M(2, :), M(1, :))); verifyTrue(tc, isequaln(mem{2}, mem{
 verifyTrue(tc, isequaln(M(3, :), M(2, :))); verifyTrue(tc, isequaln(mem{3}, mem{2}));
 mc = cellfun(@(x) x.cls, M(2, :), 'UniformOutput', false); verifyGreaterThan(tc, numel(unique([mc{:}])), 2);
 % the report's per-width, Liu and detector lines without rule_core3
-[~, src0] = system(sprintf('git --no-optional-locks -C "%s" show %s:code/decision/experiment_core_bw.m', tc.TestData.root, REV));
+d0 = parent_copy_rev(tc, 'code/decision/experiment_core_bw.m', REV); c0 = onCleanup(@() rmdir(d0, 's')); %#ok<NASGU>
+src0 = fileread(fullfile(d0, 'experiment_core_bw.m'));
 f0 = core3_fns(tc, src0, 'old'); f1 = core3_fns(tc, fileread(which('experiment_core_bw')), 'new');
 cl2 = onCleanup(@() core3_fns_off({f0, f1})); %#ok<NASGU>
 [S, EP, X] = core3_report_world({'none', 'blind_core', 'rule_core', 'blind_core_fixed', 'oracle'});
@@ -11621,9 +11619,8 @@ function d = core3_parent(tc, fns, rev)
 d = tempname; mkdir(d);
 for f = fns
     w = which(f{1}); rel = strrep(w(numel(tc.TestData.root) + 2:end), filesep, '/');
-    [st, out] = system(sprintf('git --no-optional-locks -C "%s" show %s:%s > "%s"', tc.TestData.root, rev, rel, ...
-        fullfile(d, [f{1} '.m'])));
-    assertEqual(tc, st, 0, sprintf('git show %s:%s failed: %s', rev, rel, out));
+    s = parent_copy_rev(tc, rel, rev);
+    movefile(fullfile(s, [f{1} '.m']), fullfile(d, [f{1} '.m'])); rmdir(s, 's');
 end
 end
 
