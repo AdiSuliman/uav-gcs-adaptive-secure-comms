@@ -11,6 +11,9 @@ tc.TestData.root = fileparts(fileparts(fileparts(mfilename('fullpath'))));
 addpath(fullfile(tc.TestData.root, 'code'));
 setup_paths;
 addpath(fullfile(tc.TestData.root, 'code', 'tests', 'helpers'));
+s = dir(fullfile(tc.TestData.root, 'code', '**', '*.m'));   % the tree's .m files and their text, read once for the scans
+tc.TestData.tree = struct('folder', {s.folder}, 'name', {s.name}, ...
+    'text', cellfun(@(d, n) fileread(fullfile(d, n)), {s.folder}, {s.name}, 'UniformOutput', false));
 tmp_workdir(tc);
 tc.TestData.cfg = Simulink.fileGenControl('getConfig');
 Simulink.fileGenControl('set', 'CacheFolder', tc.TestData.tmp, 'CodeGenFolder', tc.TestData.tmp);
@@ -32,11 +35,11 @@ end
 function test_m_files_parse(tc)
 % Every .m file of the code (legacy excepted) parses, so no stage stops on a syntax
 % error in a file the other tests never reach.
-f = dir(fullfile(tc.TestData.root, 'code', '**', '*.m'));
+f = tc.TestData.tree;
 f = f(~contains({f.folder}, [filesep 'legacy']));
 bad = {};
 for i = 1:numel(f)
-    t = mtree(fileread(fullfile(f(i).folder, f(i).name)));
+    t = mtree(f(i).text);
     if strcmp(t.root.kind, 'ERR'), bad{end+1} = f(i).name; end %#ok<AGROW>
 end
 verifyGreaterThan(tc, numel(f), 50);
@@ -1977,10 +1980,10 @@ src = fileread(which('evaluate_policies'));
 q = cellfun(@(x) str2double(x{1}), regexp(src, 'RandStream\(''mt19937ar'', ''Seed'', (\d+)\)', 'tokens'));
 verifyEqual(tc, numel(unique(q)), numel(q));
 verifyEqual(tc, sum(q == 2075), 1);
-f = dir(fullfile(tc.TestData.root, 'code', '**', '*.m'));
+f = tc.TestData.tree;
 f = f(~contains({f.folder}, [filesep 'tests']) & ~ismember({f.name}, {'evaluate_policies.m', 'adopt_reading.m'}));   % adopt_reading.m replays single2's draws (hop_off)
-verifyEmpty(tc, f(cellfun(@(n, d) ~isempty(regexp(fileread(fullfile(d, n)), '(Seed''|rng\()\s*,?\s*2075\>', 'once')), ...
-    {f.name}, {f.folder})), 'Seed 2075');
+verifyEmpty(tc, {f(cellfun(@(t) ~isempty(regexp(t, '(Seed''|rng\()\s*,?\s*2075\>', 'once')), ...
+    {f.text})).name}, 'Seed 2075');
 b = cellfun(@(x) str2double(x{1}), regexp(src, 'policy_run_set\([^\n]*opt, (\d{5})', 'tokens'));
 verifyEqual(tc, sum(b == 50000), 1);
 verifyTrue(tc, all(abs(b(b ~= 50000) - 50000) >= 10000));
@@ -5020,11 +5023,11 @@ function test_citations_in_library(tc)
 % Boeing patent (tracker fallback), no Fedde & Carter or Ginart (connector faults), no
 % ministry rule (the e.i.r.p. cap is ETSI EN 300 328's); Heath's 5 dB is the imbalance
 % indicator of Table 2.
-f = dir(fullfile(tc.TestData.root, 'code', '**', '*.m'));
+f = tc.TestData.tree;
 f = f(~contains({f.folder}, [filesep 'legacy']) & ~strcmp({f.name}, 'test_core.m'));
 bad = {};
 for i = 1:numel(f)
-    t = fileread(fullfile(f(i).folder, f(i).name));
+    t = f(i).text;
     if ~isempty(regexp(t, 'Cui et al|Boeing|8,503,941|Fedde|Ginart|Ministry of Comm|6,147,985', 'once'))
         bad{end+1} = f(i).name; %#ok<AGROW>
     end
@@ -5940,12 +5943,12 @@ for n = [2 3 4]
 end
 [~, map] = pool_configs(threat_params(p0, 'path_loss', C.nominal, C), 'path_loss', A);
 verifyEqual(tc, map(strcmp(A, 'channel_switch+fec_interleave')), find(strcmp(A, 'fec_interleave')));
-f = dir(fullfile(tc.TestData.root, 'code', '**', '*.m'));
+f = tc.TestData.tree;
 rel = erase({f.folder}, fullfile(tc.TestData.root, 'code'));   % below code/ only: the checkout's own folder name may hold 'gui'
 f = f(~contains(rel, {[filesep 'legacy'], [filesep 'dev'], [filesep 'tests'], [filesep 'gui']}));
 rd = {};
 for i = 1:numel(f)
-    src = regexprep(fileread(fullfile(f(i).folder, f(i).name)), '%[^\n]*', '');   % code only, no comments
+    src = regexprep(f(i).text, '%[^\n]*', '');   % code only, no comments
     if ~isempty(regexp(src, '\.fec\>|''fec''', 'once')), rd{end+1} = f(i).name; end %#ok<AGROW>
 end
 % dqn_fix, lb_complete, policy_decide, rule_fix, rule_fix_reading, weak19_reading name a struct field 'fec' (a switch), not p.fec
@@ -6577,10 +6580,10 @@ run(f);
 verifyEqual(tc, ex.identifier, 'test:none');
 verifyEqual(tc, U.det_id, new);
 % a check on anything but the agent Q of data/trained_dqn.mat names the file it reads
-m = dir(fullfile(tc.TestData.root, 'code', '**', '*.m'));
+m = tc.TestData.tree;
 m = m(~contains({m.folder}, [filesep 'legacy']));
 for i = 1:numel(m)
-    v = regexp(fileread(fullfile(m(i).folder, m(i).name)), 'check_det_id\(PP, (\w+), ''\w+''\)', 'tokens');
+    v = regexp(m(i).text, 'check_det_id\(PP, (\w+), ''\w+''\)', 'tokens');
     v = [v{:}];
     verifyTrue(tc, isempty(v) || all(strcmp(v, 'Q')), m(i).name);
 end
