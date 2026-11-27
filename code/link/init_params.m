@@ -313,8 +313,8 @@ params.gcs_floor_db    = 14;          % [dB] edge of the F.1336 main-lobe formul
 % UAV: n_rx omni antennas under the airframe (fuselage or wings), spatially separated so that airframe
 % shadowing rarely hides all of them at once (Khawaja et al.: two bottom-mounted
 % antennas about 1.2 m apart; small UAVs measured with three and four antennas).
-% Line array over that 1.2 m aperture along the fuselage (D58, the 3D scene; D69 allows
-% the wings too): a roll turns about the array, so a bank tilts the antennas but not the
+% Line array over that 1.2 m aperture along the fuselage (the 3D scene; the wings are
+% allowed too): a roll turns about the array, so a bank tilts the antennas but not the
 % array. Three antennas null up to two interferers.
 params.n_rx           = 3;            % UAV receive antennas (profile 1)
 if isfile('profile.json')             % antenna profile of this checkout (branch profile-2-antennas)

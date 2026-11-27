@@ -21,7 +21,7 @@
 % (data/fusion.mat), fitted and read out of fold over select_fusion's 5 folds by sub-run
 % (seed 61) on the per-cycle targets (fusion_target.m), as KPI 1 reads the system's class,
 % with the deployed fusion's further columns and target rule (FM.cues, FM.target_age), and
-% with D110's gated coherence columns or lost-branch and level head when it holds them, refitted
+% with the gated coherence columns or lost-branch and level head when it holds them, refitted
 % alike on each variant's outputs (fuse_classes.m 'refit', the head on the folds' out-of-fold
 % linear probabilities);
 % beside it the latched cause of a lost branch (latch_runs.m), its threshold chosen on the

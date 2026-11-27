@@ -3,7 +3,7 @@ function [g, ca, cz] = uav_attitude_db(el, beta, roll, pitch, null_db)
 %   [g, ca, cz] = uav_attitude_db(el, beta, roll, pitch, null_db)
 %   el      elevation of the GCS below the UAV's horizon [deg]
 %   beta    broadside angle of the GCS in the horizontal plane [deg] (gcs_aoa.m); the array
-%           lies along the fuselage (D58), so 0 is abeam on the right and 90 ahead
+%           lies along the fuselage, so 0 is abeam on the right and 90 ahead
 %   roll    right wing down [deg]; pitch nose up [deg]; any of them may be a vector
 %   g       pattern of the vertical dipole (uav_dipole_db.m) at the angle off its tilted
 %           equator, asind(|cz|), plus the polarization loss against the GCS's vertical

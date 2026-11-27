@@ -1,6 +1,6 @@
 function S = cfo_joint(G, tb, fmax)
 %CFO_JOINT  Common carrier-frequency offset of one frame from all antennas jointly, beside
-%   each antenna's own phase slope (D121 item 13; a diagnostic, an input to the receiver
+%   each antenna's own phase slope (a diagnostic, an input to the receiver
 %   candidate that follows D3; no receiver or registered reading uses it).
 %   G   NR x NB complex channel gain of every antenna at the NB pilot blocks (the phase of
 %       the pilot channel at each block, as the receiver's equalizer training forms it)

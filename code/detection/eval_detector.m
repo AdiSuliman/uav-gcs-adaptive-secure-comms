@@ -145,7 +145,7 @@ if isfile('data/fusion.mat') && isfield(sp.test, 'pos')
     out_fus = sprintf('Per frame, on the frame rule''s labels (frame_labels.m): accuracy %.2f%%, macro-F1 %.2f%%\n', frame_acc, frame_f1);
     sp.test.feat_names = sp.norm.feat_names;
     Z = fuse_classes('windows', sp.test, Y_pred_prob', fus.N, fuse_classes('cues', fus.FM));
-    if ismember('base_fm', {whos('-file', 'data/fusion.mat').name})   % D110's candidate over the d91 pick: the pick alone beside
+    if ismember('base_fm', {whos('-file', 'data/fusion.mat').name})   % a candidate over the d91 pick: the pick alone beside
         bfm = load('data/fusion.mat', 'base_fm').base_fm; P_cnn = Y_pred_prob;
         xr = load('data/fusion.mat', 'deployed_pick').deployed_pick.check.ext;
         ext_ = 'failed its re-check, the d91 pick alone deploys (the fallback)'; if xr.adopted, ext_ = 'adopted'; end

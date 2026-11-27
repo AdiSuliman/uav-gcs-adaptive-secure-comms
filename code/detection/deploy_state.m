@@ -4,7 +4,7 @@ function [st, txt] = deploy_state()
 %   root; reads data/fusion.mat and data/fusion_nogo.mat only.
 %   st   'deployed'  data/fusion.mat holds fusion_rev_id('enlarged'), FM.cues of fusion_pick.m and
 %                    deployed_pick equal to fusion_pick() with its rule check and the kept base
-%                    (check.kept), and the rule held. With D110's idle columns in the pick
+%                    (check.kept), and the rule held. With the idle columns in the pick
 %                    (P.ext), FM.cues.cfar holds the T1, T2 and m0 B2F fitted
 %        'nogo'      a no-go record of fusion_pick() names the fusion on disk (fusion_nogo('check'))
 %        'none'      neither: the old fusion without a record, a validation-fit revision, a save

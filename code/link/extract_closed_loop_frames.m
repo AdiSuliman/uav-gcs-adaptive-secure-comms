@@ -11,141 +11,18 @@ function [F, T] = extract_closed_loop_frames(out, p, delay_bits)
 %   delay_bits  Tx + Rx filter delay in bits (20); 0 with a quiet slot longer than
 %               the filter delay (the receiver then outputs each frame's own bits)
 %
-% Output F (vectors 1 x nf, one entry per frame):
-%   nf, iq{f}   number of frames; received IQ of frame f on the reference antenna
-%   ref         reference antenna of each frame: the antenna with the highest SINR
-%   sinr_ant    SINR of every antenna [dB] (antennas x frames), diagnostics only
-%   Ground truth (evaluation and training reward only, never an input of the
-%   detector or of a policy):
-%     ber       bit error rate (with p.fec: decoded information bits); NaN when the
-%               frame runs past the aligned bit range (the last frame of a run
-%               without a quiet slot), and with p.fec for a last frame without its pair
-%     fer       1 when the frame has at least one bit error
-%   Receiver measurements (the transmitted bits and waveform are never used):
-%   The IQ measurements (rssi, sinr, env_corr, iot) are taken on the reference
-%   antenna, so a fault or airframe shadowing on either antenna does not bias them;
-%   the other antenna is compared with it (sinr_gap, branch_dip, branch_gap).
-%     rssi      received power on the reference antenna [dB]
-%     crc_fail  CRC-32 check of the frame failed: the packet is lost. The frame
-%               carries 1000 information bits + 32 CRC bits (p.crc_bits); the
-%               channel's actual error pattern of the frame is applied to a
-%               CRC-protected codeword and the codeword is checked (crc32_fail.m)
-%     ber_est   BER estimated from the combiner output: decision-directed SNR per
-%               32-symbol block, BER = mean of Q(sqrt(SNR)) over the blocks (QPSK,
-%               Alouini & Goldsmith 1999, eq. (15)), so bursts are averaged as conditional BERs
-%     snr_post  post-combining SNR estimate [dB]
-%     sinr      SINR on the reference antenna [dB]: LS fit of the waveform
-%               re-modulated from the receiver's own decisions to the received samples
-%     sinr_gap  SINR of the reference antenna minus the lowest SINR of the others [dB]
-%     env_corr  correlation between the residual power and the re-modulated
-%               envelope (32-sample block fit): ~0 for interference independent of
-%               our transmission, > 0 when it is triggered by it (reactive jamming)
-%     iot       interference over thermal [dB] (iot_db.m); the thermal floor is the
-%               receiver's calibration constant (thermal_nv.m)
-%     mmse_gain SINR gain of MMSE over MRC combining [dB] read from the interference
-%               covariance and the channel estimate of the decision-directed pass (optimum
-%               combining, Winters): a detector input; it follows the decisions, so it
-%               reads little gain where those fail (a strong or CW interferer)
-%     align     alignment of the dominant interference direction with the GCS
-%               channel (0 = orthogonal, 1 = same direction: no spatial null)
-%     mmse_pred predicted SINR gain of MMSE over MRC combining [dB] from the frame's
-%               known symbols only (mmse_predict.m): the policies' nulling input
-%     branch_dip deepest drop of one antenna's channel gain inside the frame [dB]:
-%               per antenna, median minus minimum of the 32-symbol channel-gain
-%               estimates, the larger of the antennas. A fading branch
-%               changes little within 0.5 ms (fd <= 267 Hz); a failing antenna
-%               drops by tens of dB (per-branch monitoring of a diversity receiver)
-%     branch_gap gap between the antennas' mean channel gains over the frame [dB]:
-%               fading moves both around the same mean, a shadowed antenna (the
-%               airframe between it and the GCS in a banking turn) stays tens of
-%               dB below the other (Khawaja et al.)
-%   The last four come from the receiver's channel estimator (per-32-symbol
-%   channel estimates and the frame's interference + noise covariance, the
-%   quantities MMSE combining uses; from the training, the pilots and the decision-directed passes).
-%   Quiet slot (p.quiet_symbols): the start of every frame carries no signal of ours.
-%     q_iot     interference over thermal in the quiet slot [dB], mean of the
-%               antennas: what occupies the channel while we are silent
-%     q_react   residual power while we transmit over the quiet-slot power on the
-%               reference antenna [dB]: ~0 for interference independent of us,
-%               large for a jammer that transmits only while it senses our signal
-%     coh       spatial coherence of the quiet slot: mean over the antenna pairs of
-%               |R_ij| / sqrt(R_ii R_jj) of the matched-filtered quiet-slot
-%               covariance (interference + noise, none of our signal; the
-%               covariance the real receiver whitens with before synchronization):
-%               thermal noise alone stays at its estimation floor at every Eb/N0,
-%               one directional source -> 1
-%     q_sfm     spectral flatness of the quiet slot, exp(mean ln S) / mean S of the
-%               periodogram averaged over the antennas: ~1 for noise and wideband
-%               interference, near 0 for a tone, one spectral line (Shahriar et al.
-%               2015, eq. 19, p. 7); a modulated signal in between
-%     q_par     peak-to-average power ratio of the quiet-slot envelope [dB] on the
-%               antenna with the most slot power: a tone's envelope is constant (envelope
-%               dynamic range as a feature: Grimaldi et al. 2019, p. 4)
-%     duty      share of the frame's 32-sample residual blocks on the reference antenna
-%               more than 3 dB over thermal: busy time over observed time (Cheema &
-%               Salous 2019, eq. 1, p. 5; duty cycle, Airshark F3, Rayanchu et al., p. 7)
-%     edges     busy/idle changes between those blocks: the energy edges of packets and
-%               bursts inside the frame (burst length, envelope ripple: Grimaldi et al.
-%               2019, p. 4; inter-pulse timing: Airshark, p. 5)
-%     est_margin  lowest over the antennas of the channel gain over the noise of its
-%               32-symbol estimate, |h|^2 / (R_aa / 32) [dB], floor -30 dB: below 0 dB
-%               the antenna's gain estimate is mostly noise
-%     gain_ant  mean channel gain of every antenna over the frame [dB] (antennas x
-%               frames), for measurements over several decision cycles
-%   Synchronization (receiver output 6; zeros with an ideal receiver):
-%     sync_d    arrival of the frame found from its training [samples]
-%     cfo_hz    frequency offset found from the training [Hz]
-%     sync_pk   timing peak over the mean of the arrival window (a clean frame stands out)
-%     sync_p2   second timing peak, more than one symbol away, over the first (two
-%               frames with our training on the air: a spoofer)
-%     sync_coh  coherence of the training with the received space-time snapshots at the
-%               frame's arrival and frequency, 0..1 (build_threat_model.m, st_coh)
-%     sync_fail 1 when sync_coh is below p.sync_coh_min: the training was not found
-%               (reported, not an erasure: the decoder's erasures are the erase flag)
-%     pilot_err mean squared error of the frame's pilots under its final weights, the
-%               unit-power pilot symbol as reference (build_threat_model.m, output 6)
-%     erase     1 when the frame is unreliable for a decoder: pilot_err above
-%               p.erase_pilot_mse (its bits are erasures for fec_packets.m)
-%   Ground truth: act, share of the frame with the threat on the air (packet traffic
-%   of benign interference, the sweeping jammer on our channel; for a combination the
-%   union over its components, build_threat_model.m output 2), analysis and labels only;
-%   act_comp (3 x frames), the share of each component in the threat's order, and lev_db
-%   (3 x frames), the level an additive component reaches over our signal on the weakest
-%   antenna in the frame [dB] (output 3; NaN beyond the threat's components).
-%   Idle time (p.idle_rssi_hz > 0): the RSSI of every antenna between the previous frame and
-%   this one (idle_rssi.m, from the run's own block values, idle_context.m, and the threat
-%   block's recorded schedule), idle_R (bins x antennas x frames, dB over the floor constant,
-%   NaN for the first frame), its record idle (24 x frames, idle_summary.m), the receiver's
-%   input of the fusion, and act_idle (1 x frames), the share of that idle time with one of the
-%   threat's emitters on the air (ground truth: the per-cycle labels, threat_active.m);
-%   idle_ctx and idle_on keep what idle_rssi.m read (an emitter of opportunity can be added
-%   to the same idle time afterwards, emitter_reading.m).
-%   Level calibration: cal_db, each antenna's calibration error [dB] (the model's 'Cal'
-%   block, flight_draws.m). The receiver reports its absolute levels with it: the received
-%   samples behind rssi, iot, q_iot, duty, edges and the detector image (iq) and the channel
-%   gains behind gain_ant and branch_gap are those of each antenna scaled by its error;
-%   ratios within a chain (sinr, env_corr, q_react, coh, q_sfm, q_par, est_margin,
-%   branch_dip) do not change, and the combiner and its predictions (mmse_gain, align)
-%   work on the samples as they are.
-% With p.proc_gain_db (rate_reduce, apply_countermeasure.m) the field is that of the
-% despread link, our signal up by the processing gain; a despreading receiver measures the
-% chip-rate field, where our signal keeps its power. The level measurements it takes there
-% are taken with our signal scaled back by the gain: our own received component on every
-% antenna (the threat block's output 4, Thr_sig, through the Level gain and the antenna's
-% calibration error: the field the despreading receiver sees at the chip rate, emulated
-% exactly) is scaled before rssi and the detector image (iq); a model without that output
-% takes the receiver's own estimate of it (the re-modulated decisions fitted per 32-sample
-% block, as for env_corr), which a receiver broken by a jammer gets wrong. gain_ant, our
-% channel's gain per antenna, loses the gain. The despread measurements keep it: ber_est, snr_post, sinr and
-% est_margin (the channel estimate over the despread pilots), so the Eb/N0 estimate
-% (sinr + iot) rises by the gain, which the link monitor takes out (policy_monitor.m); iot
-% and the residual measurements are those of the interference and noise, which keep their
-% power.
-% With p.fec (fec_interleave) ber, fer and crc_fail are those of the decoded packet,
-% 1000 + 32 bits over p.fec_frames frames, decoded from the combiner output's soft values
-% with the erased frames' bits as erasures, one packet per frame pair: ber and fer on both
-% frames of the pair it ends on, crc_fail on the second only, when the receiver has
-% decoded it (NaN on the first; fec_packets.m).
+% Output F, one entry per frame (1 x nf unless stated):
+%   nf, iq{f}, ref, sinr_ant (antennas x frames, diagnostics only)
+%   Ground truth, for evaluation and the training reward only, never an input of the detector
+%   or of a policy: ber, fer, act, act_comp (3 x frames), lev_db (3 x frames), act_idle.
+%   Receiver measurements (the transmitted bits and waveform are never used): rssi, crc_fail,
+%   ber_est, snr_post, sinr, sinr_gap, env_corr, iot, mmse_gain, align, mmse_pred, branch_dip,
+%   branch_gap; quiet slot q_iot, q_react, coh, q_sfm, q_par; duty, edges, est_margin,
+%   gain_ant (antennas x frames); synchronization (receiver output 6) sync_d, cfo_hz, sync_pk,
+%   sync_p2, sync_coh, sync_fail, pilot_err, erase; idle time (p.idle_rssi_hz > 0) idle_R,
+%   idle, idle_ctx, idle_on; level calibration cal_db.
+% Every field's definition and source, and the p.proc_gain_db and p.fec cases:
+% docs/link_model_notes.md of the documentation repository (uav-gcs-v7-docs).
 
 NQ = 0; if isfield(p, 'quiet_symbols'), NQ = p.quiet_symbols; end
 if NQ >= p.filter_span, delay_bits = 0; end              % the receiver aligns each frame's bits

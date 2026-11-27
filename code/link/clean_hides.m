@@ -1,6 +1,6 @@
 function H = clean_hides(cov, ebno, p0, level_db, event_frame, frames)
-%CLEAN_HIDES  Which clean flights are in a geometry where the airframe would hide an antenna
-%   (D121 item 15): hides_antenna.m on the flight's own draws with airframe shadowing switched on
+%CLEAN_HIDES  Which clean flights are in a geometry where the airframe would hide an antenna:
+%   hides_antenna.m on the flight's own draws with airframe shadowing switched on
 %   in a copy of the params at level_db, no loss applied to the clean flight. Geometry only.
 %   cov          per-flight draws of the clean pools (CT.cov, flight_cov.m): seed, speed, alt_m,
 %                k_sig, aoa (x 3, the first interferer's direction) and rho, Eb/N0 x flights

@@ -56,15 +56,15 @@
 % runs only with SMOKE or FUSION_DEV = true (select_fusion:rev_fit), so a live tree never saves
 % one. In the smoke only, FUSION_RULE_LOG = true prints a failed rule and saves all the same, so
 % the deploy path after B2F (re-key, C1d, C2, C2e, EDGE) runs end to end on smoke data.
-% When fusion_pick.m names a candidate over the design (P.ext, m_head.m's verdict; D110: the
+% When fusion_pick.m names a candidate over the design (P.ext, m_head.m's verdict: the
 % lost-branch head, the gated coherence columns and/or the idle time against each gap's floor),
 % B2F re-checks the candidate's rule against the design out of fold on this fit set and folds
 % (fusion_recheck.m, fusion_adopt.m 'cand'; with the head also its single-row cost and its
 % projected cost on the stages that run the fusion every cycle, head_cost.m with HEAD_STAGES)
 % and deploys it when the rule holds, else the design alone, recorded as the fallback: the
 % record (fusion_rev, deployed_pick) then names the design alone, the re-check is kept in
-% deployed_pick.check.ext, and fusion_pick.m's EXT is set back to '' before B3r and C1p (D110
-% point 5: the pick is the design on a failed re-check). A rerun naming a candidate over a
+% deployed_pick.check.ext, and fusion_pick.m's EXT is set back to '' before B3r and C1p (the
+% pick is the design on a failed re-check). A rerun naming a candidate over a
 % recorded fallback stops (select_fusion:ext_fallback). The design alone is saved beside as
 % base_fm, which eval_detector.m reads beside KPI 1. In the smoke only (FUSION_RULE_LOG),
 % FUSION_EXT_FORCE names a candidate to run this path.

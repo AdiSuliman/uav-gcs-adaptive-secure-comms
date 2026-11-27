@@ -15,7 +15,7 @@ function P = fusion_pick(ext)
 %                 design alone when it fails (select_fusion.m, fusion_recheck.m); EXT is then
 %                 set back to '' before B3r and C1p, as the record names this design
 %   P = fusion_pick(ext)  the same with ext in place of EXT (the smoke's forced cell, tests)
-EXT = '';                                               % D110's verdict; '' when m_head.m adopts nothing or B2F falls back
+EXT = '';                                               % m_head.m's verdict; '' when it adopts nothing or B2F falls back
 if nargin >= 1, EXT = ext; end
 P = struct('name', 'branch evidence, phi = 1', ...
     'cues', struct('cfar', [], 'iso', true, 'glr', true, 'held', true, 'post', true, 'phi1', true), ...
