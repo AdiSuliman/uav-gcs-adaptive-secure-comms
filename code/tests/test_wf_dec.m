@@ -13,13 +13,8 @@ tc.TestData.root = fileparts(fileparts(fileparts(mfilename('fullpath'))));
 addpath(fullfile(tc.TestData.root, 'code'));
 setup_paths;
 addpath(fullfile(tc.TestData.root, 'code', 'tests', 'helpers'));
-tc.TestData.cwd = pwd;
-tc.TestData.tmp = tempname; mkdir(tc.TestData.tmp); cd(tc.TestData.tmp);
-mkdir('data');
-clean_ref = struct('ebno', 0:3:15, 'ber_est', [4e-2 1.2e-2 3e-3 8e-4 2e-4 5e-5], ...
-    'plr_fec', [0.3 0.1 0.03 0.01 0.003 0.001]);                 % the clean-link table clean_ber_ref.m reads
-save('data/policy_pools.mat', 'clean_ref');
-clear('clean_ber_ref');
+tmp_workdir(tc);
+clean_ref_fixture();
 tc.TestData.base = 'f6f6e03';                                    % the commit this branch starts from
 end
 

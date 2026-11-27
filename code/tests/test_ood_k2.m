@@ -15,8 +15,7 @@ tc.TestData.root = fileparts(fileparts(fileparts(mfilename('fullpath'))));
 addpath(fullfile(tc.TestData.root, 'code'));
 setup_paths;
 addpath(fullfile(tc.TestData.root, 'code', 'tests', 'helpers'));
-tc.TestData.cwd = pwd;
-tc.TestData.tmp = tempname; mkdir(tc.TestData.tmp); cd(tc.TestData.tmp);
+tmp_workdir(tc);
 end
 
 function teardownOnce(tc)

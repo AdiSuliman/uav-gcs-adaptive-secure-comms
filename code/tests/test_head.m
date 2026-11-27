@@ -18,8 +18,7 @@ setup_paths;
 addpath(fullfile(tc.TestData.root, 'code', 'tests', 'helpers'));
 addpath(fullfile(tc.TestData.root, 'code', 'dev'));
 tc.TestData.base = 'f6f6e03';                            % the branch's base (d108-edge, TIP3's lineage)
-tc.TestData.cwd = pwd;
-tc.TestData.tmp = tempname; mkdir(tc.TestData.tmp); cd(tc.TestData.tmp);
+tmp_workdir(tc);
 tc.TestData.X = synth(7);
 end
 
