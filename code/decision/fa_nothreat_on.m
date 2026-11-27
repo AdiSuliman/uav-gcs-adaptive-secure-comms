@@ -3,7 +3,7 @@ function on = fa_nothreat_on(cfg, f)
 %   (train_dqn.m section 4b, fa_form_train.m): CFG.fa_nothreat when cfg is a struct with that
 %   field, else the field fa_nothreat of this checkout's profile.json (f, default
 %   'profile.json'), else false. Its runs are scored on validation beside their grid runs and
-%   join the selection only when admissible (aprime_admit.m, D107 point 5). Only true or false
+%   join the selection only when admissible (aprime_admit.m). Only true or false
 %   is accepted.
 if nargin < 1, cfg = []; end
 if nargin < 2 || isempty(f), f = 'profile.json'; end

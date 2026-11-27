@@ -25,7 +25,7 @@ function [D, lines] = dconf_step(form, GF, MON, MONP, cs, Tc, fit, chk, Tv, onv,
 %       fixed seed), and the p90 not longer; (d') at the smallest level alone the median is not longer.
 %   The first admissible candidate of a monitor is adopted. D(m): monitor, cand ([] none), pick, j,
 %   grid (the monitor's threshold grid), ref and cands (the readings).
-%   own (D121 item 6, default false: the threshold as above): the threshold of a candidate is the most
+%   own (default false: the threshold as above): the threshold of a candidate is the most
 %   sensitive value of the extended grid whose clean fit-half episodes with the drop alarm as first confirming
 %   path (the reading's k_drop) are at most the monitor without it has at its threshold in force, on the same
 %   fit half, not the whole monitor's bound. (a)-(d') still decide adoption on the check half and the threats.

@@ -1,5 +1,5 @@
 function [pass, level, lb] = holm_lower(p, Q)
-%HOLM_LOWER  Holm's step-down over m one-sided lower bounds (D107 point 5, d107_after_v0.md
+%HOLM_LOWER  Holm's step-down over m one-sided lower bounds (d107_after_v0.md
 %   section 3.5 (b)).
 %   [pass, level, lb] = holm_lower(p, Q)
 %   p  the m p-values

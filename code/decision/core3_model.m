@@ -1,5 +1,5 @@
 function [M, why] = core3_model(f)
-%CORE3_MODEL  The three-state CNN that scores the pools for rule_core3 (D121 item 16, P-B): this
+%CORE3_MODEL  The three-state CNN that scores the pools for rule_core3: this
 %   checkout's own B3c model (train_core_cnn.m, core_cnn_config.m model file by default).
 %   [M, why] = core3_model(f)
 %   M    net, N (the model's window, cycles), sha256 (of the file), id ('core3 <sha256> N<N>', in the

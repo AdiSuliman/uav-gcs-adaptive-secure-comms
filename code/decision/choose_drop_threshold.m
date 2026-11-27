@@ -50,7 +50,7 @@
 % Each monitor takes the most sensitive threshold whose bound is admissible (KPI 6's 5%);
 % when the other paths alone break the bound no threshold can meet it, which is reported,
 % and the monitor takes the most sensitive threshold within the drop path's own 2.0% budget
-% on D103's fit half (D121 item 4, drop_path_pick.m; MONP.path_budget), else the least
+% on the fit half (drop_path_pick.m; MONP.path_budget), else the least
 % sensitive one. C2 tries each monitor's threshold and the
 % steps C.drop_steps around it (train_dqn.m). The sweeping jammer's own confirmation
 % (C.confirm_sweep, policy_monitor.m) is adopted when, with every monitor at its own pick, no
@@ -64,7 +64,7 @@
 % on the check half and the validation split's single threats. An adopted candidate is saved in MONP.confirm_drop with
 % the monitor's new threshold (pick) and its grid, and THC becomes the extended grid; a monitor without one keeps its
 % threshold and the grid as they were. Without the switch nothing of this runs and the outputs are those of before.
-% With "dconf_own": true as well (D121 item 6) a candidate's threshold is the most sensitive value of the extended grid whose
+% With "dconf_own": true as well a candidate's threshold is the most sensitive value of the extended grid whose
 % clean fit-half episodes with the drop alarm as first confirming path are at most the monitor without it has there.
 % In the smoke only, dconf_force (profile.json or CFG.dconf_force, wf_force.m) deploys one named candidate for every
 % monitor instead, marked DCONF(m).forced beside the rule's pick DCONF(m).rule_pick; refused otherwise. It needs the
@@ -304,7 +304,7 @@ MON = MN;
 fm = find(strcmp(FM, drop_alarm)); GF = GR{fm}; CS = decision_config().confirm_sweep;
 DEG = [];                                                  % the degradation test chosen here (deg_options.m)
 DCONF = [];                                               % the drop alarm's own confirmation per monitor (dconf_step.m)
-BUD = [];                                                 % D121 item 1's per-path budget at each deployed monitor
+BUD = [];                                                 % the per-path budget at each deployed monitor
 CLT = []; lbt = {};                                        % the lost-branch acceptance per monitor (clt_step.m), its tau_hi
 if DGon && isempty(CV)
     DEG = struct('mode', 'ratio', 'ber_q', [], 'note', 'no clean validation flights: not chosen');
@@ -333,13 +333,13 @@ if isempty(CV)
 else
     PPm = PP; PPm.alarm_mode = drop_alarm;
     [PPw, Kw] = clean_world(PPm, CV);
-    if WFo.k6split, PPw.record_los_k = true; end            % D121 item 12: the trace also carries the receiver's K estimate
+    if WFo.k6split, PPw.record_los_k = true; end            % the trace also carries the receiver's K estimate
     if CLx, PPw.record_lb = true; end                       % the lost-branch acceptance's inputs
     [spc, ncl] = clean_wide_specs(PPm, CV, EBNO_THR, T);
     Tc = monitor_trace(PPw, Kw, spc, VA, 41000);
     Tc = trim_trace(Tc, ncl);
     [fitg, chkg] = clean_halves(CV.runs);
-    Tcf = sub_trace(Tc, ismember(Tc.r, find(fitg)));       % D103's fit half: D121 item 4's drop-path budget
+    Tcf = sub_trace(Tc, ismember(Tc.r, find(fitg)));       % the fit half: the drop path's own budget
     Tck = sub_trace(Tc, ismember(Tc.r, find(chkg)));       % the check half: the deployed monitor's per-path reading
     PPv = PPm; PPv.pools(:, :, :, setdiff(1:numel(PP.runs), VA)) = {[]};   % the validation split only
     Kv = link_env('tables', PPv);
@@ -370,7 +370,7 @@ else
         MONP(m).cf = R{sw}(m).cf; MONP(m).j = R{sw}(m).j; MONP(m).pick = R{sw}(m).pick; MONP(m).admissible = R{sw}(m).admissible;
         MONP(m).k = R{sw}(m).k; MONP(m).n = ncl; MONP(m).k_other = R{sw}(m).k_other; MONP(m).lat = R{sw}(m).lat;
         MONP(m).path_budget = struct('admissible', false, 'pick', NaN, 'j', NaN, 'k', NaN, 'n', size(Tcf.eg, 1), 'bound', NaN, 'used', false);
-        if ~R{sw}(m).admissible                            % D121 item 4's budget, applied after CLT (item 9)
+        if ~R{sw}(m).admissible                            % the drop path's own budget, applied after CLT
             csb = []; if sw == 2, csb = CS; end
             PB = drop_path_pick(Tcf, drop_alarm, GF, R{sw}(m).cf, csb, 0.02);
             PB.used = false; MONP(m).path_budget = PB;
@@ -388,7 +388,7 @@ else
                 rw{end+1} = sprintf(['      the other paths alone break the %.0f%% bound under %s: the monitor''s no_action ' ...
                     'bound cannot meet %.0f%%'], 100 * FA_BOUND, MON{m}, 100 * FA_BOUND); %#ok<SAGROW>
             end
-            if ~x.admissible                                % D121 item 4: the drop path's own false-alarm budget
+            if ~x.admissible                                % the drop path's own false-alarm budget
                 csb = []; if s == 2, csb = CS; end
                 PBs = drop_path_pick(Tcf, drop_alarm, GF, x.cf, csb, 0.02);
                 if PBs.admissible
@@ -421,7 +421,7 @@ else
             rw = [rw, rl]; %#ok<AGROW>
         end
     end
-    for m = 1:numel(MON)                                    % D121 items 4 and 9: the drop path's own budget after CLT
+    for m = 1:numel(MON)                                    % the drop path's own budget after CLT
         if ~isempty(lbt) && ~isempty(lbt{m}), continue; end  % re-chosen under the lost-branch acceptance above
         PB = MONP(m).path_budget;
         if MONP(m).admissible || ~PB.admissible, continue; end
@@ -449,7 +449,7 @@ else
         if ~isempty(DCf), error('choose_drop_threshold:force', 'dconf_force %s needs the CUSUM form of the drop alarm, the median window is deployed', mat2str(DCf)); end
         rw{end+1} = 'Drop alarm''s own confirmation: not run, the median window is the deployed form (the grid it extends is the CUSUM''s).';
     end
-    if CLx                                                  % D121 item 1's union bound at each monitor as deployed
+    if CLx                                                  % the union bound at each monitor as deployed
         BUD = struct('monitor', MON(:)', 'B', []);
         rw{end+1} = sprintf(['Per-path budget at each deployed monitor (D121 item 1; the check half, %d clean episodes; ' ...
             'threshold, lost-branch acceptance and drop confirmation as deployed):'], size(Tck.eg, 1));
@@ -470,7 +470,7 @@ end
 fid = fopen('results/drop_threshold.txt', 'a'); fprintf(fid, '%s\n', rw{:}); fclose(fid);
 fprintf('%s\n', rw{:});
 
-%% 5b. D121 item 4: the 3.5% side calibration (condition 2; descriptive, no adoption effect)
+%% 5b. The 3.5% side calibration (descriptive, no adoption effect)
 CAL35 = struct('bound', 0.035, 'note', 'descriptive side reading; never adopted (D121 condition 2)');
 if ~isempty(CV)
     cs35 = []; if sw == 2, cs35 = CS; end
@@ -498,7 +498,7 @@ if ~isempty(CV)
     fid = fopen('results/drop_threshold.txt', 'a'); fprintf(fid, '%s\n', rc{:}); fclose(fid);
     fprintf('%s\n', rc{:});
 end
-%% 5c. D121 items 12 and 15: the clean false changes in bins of link K, speed, bank and hiding geometry (descriptive)
+%% 5c. The clean false changes in bins of link K, speed, bank and hiding geometry (descriptive)
 % Only with "k6_split": true (wf_options.m). The monitor's confirmed alarm at each adopted monitor's pick bounds every policy's
 % first change on these flights (monitor_trace.m); K is the receiver's own estimate (the fused window's los_k, a median over
 % the flight's cycles), bank, speed and the hiding geometry (clean_hides.m, the nominal shadowing level, no loss applied) are
@@ -777,7 +777,7 @@ end
 function p = cp_pass_prob(rate, n)
 % Exact-binomial probability that a reading of n flights has a one-sided 95% Clopper-Pearson upper
 % bound <= 5% (KPI 6) if rate were the true clean false-alarm rate: P(X <= x5) under Binomial(n, rate),
-% x5 the largest count whose bound is <= 5% (D121 item 4, descriptive).
+% x5 the largest count whose bound is <= 5% (descriptive).
 if n == 0 || isnan(rate), p = NaN; return; end
 x5 = -1;
 while x5 + 1 < n && cp_upper(x5 + 1, n) <= 0.05, x5 = x5 + 1; end
@@ -785,7 +785,7 @@ if x5 < 0, p = 0; else, p = binocdf(x5, n, rate); end
 end
 
 function CAL = side_calibration_35(Tc, Tcf, Tck, Tv, ncl, onv, thv, thn, drop_alarm, GF, MON, CS, FA5, n6)
-% D121 item 4's 3.5% side calibration. The registered 5% reading's scans (the whole monitor on Tc, the
+% The 3.5% side calibration. The registered 5% reading's scans (the whole monitor on Tc, the
 % drop path's own budget on the fit half Tcf) with the shares scaled by 0.7, without CLT (dated reading
 % (v)). Per row the whole monitor's clean false alarms at the chosen threshold on the check half Tck, and
 % the probability that KPI 6's test reading on n6 flights passes at that point. Selects nothing.
@@ -801,7 +801,7 @@ for which = 1:2
         up = arrayfun(@(x) cp_upper(x, ncl), k);
         j = find(up(1:end-1) <= FA, 1);
         adm = ~isempty(j);
-        if ~adm                                              % item 4's own-path rescue, at this calibration's share
+        if ~adm                                              % the drop path's own-budget rescue, at this calibration's share
             PB = drop_path_pick(Tcf, drop_alarm, GF, cf, CS, ternary(which == 1, 0.02, 0.014));
             if PB.admissible, j = PB.j; adm = true; else, j = numel(GF); end
         end

@@ -1,6 +1,6 @@
 function core3_check(PP, where, f)
 %CORE3_CHECK  Refuses to fly rule_core3 when the three-state model file is no longer the one the pools were
-%   scored with (D121 item 16, P-B; D106's refusal of a model whose hash is another).
+%   scored with (a model whose hash is another is refused).
 %   core3_check(PP, where, f)
 %   PP.core3_id is the id (SHA-256 of the file and its window N) recorded at C1p; the file f (default
 %   core3_model.m's) must give the same id, else an error 'core3_check:model' naming where. Called by

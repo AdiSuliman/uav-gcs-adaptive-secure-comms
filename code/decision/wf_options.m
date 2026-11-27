@@ -6,11 +6,11 @@ function O = wf_options(cfg, f)
 %   s1g_select     C2 chooses the rule's lost-branch gate first among the rule settings (train_dqn.m)
 %   relm_select    C2 scores the release on evidence on the selected agent (train_dqn.m)
 %   k6_split       C1d prints the clean false changes of the adopted monitors in bins of link K, speed, bank and
-%                  hiding geometry (choose_drop_threshold.m, kpi6_split.m; D121 items 12 and 15, descriptive);
+%                  hiding geometry (choose_drop_threshold.m, kpi6_split.m; descriptive);
 %                  C2 prints the same split for the DQN and the rule fallback (clean_k6_split.m)
-%   dconf_own      with dconf_select: a candidate's threshold by its own drop-path count (dconf_step.m, D121 item 6)
+%   dconf_own      with dconf_select: a candidate's threshold by its own drop-path count (dconf_step.m)
 %   core3_pools    C1p scores the three-state CNN (data/core_cnn_model.mat, B3c) into the pools and C2e flies rule_core3
-%                  beside rule_core (core3_model.m, pool_cell.m, evaluate_policies.m; D121 item 16, P-B)
+%                  beside rule_core (core3_model.m, pool_cell.m, evaluate_policies.m)
 %   r9_print       the per-Eb/N0 rows with their intervals and tags (ebno_rows.m)
 %   clt_select     C1d chooses the calibrated lost-branch acceptance per monitor (choose_drop_threshold.m, clt_step.m)
 %   s1gc_select    C2 chooses the core rule's lost-branch gate right after the rule's (train_dqn.m)

@@ -1,6 +1,6 @@
 function [ADM, L] = aprime_admit(A, bound)
-%APRIME_ADMIT  Which penalties of the no-threat form are admissible (D107 point 5,
-%   d107_after_v0.md section 3.5), read on the validation episodes only.
+%APRIME_ADMIT  Which penalties of the no-threat form are admissible (d107_after_v0.md
+%   section 3.5), read on the validation episodes only.
 %   [ADM, L] = aprime_admit(A, bound)
 %   A      train_dqn.m section 4b's record (data/aprime_agents.mat): A.episodes (threat, harmed,
 %          s, r of every validation episode) and A.runs (pen, gamma, seed; nothreat and plain,

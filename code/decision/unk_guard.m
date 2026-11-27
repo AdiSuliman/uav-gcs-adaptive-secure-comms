@@ -1,6 +1,6 @@
 function [G, PP, CV, rep] = unk_guard(PP, CV, mode, thr, ebno_thr, T, split, cnt)
-%UNK_GUARD  D111 guard (e), first at C1d (choose_drop_threshold.m, before D103's choice of the
-%   degradation test and before D112): with FM.unk in PP.fuse, on C1d's clean validation
+%UNK_GUARD  D111 guard (e), first at C1d (choose_drop_threshold.m, before the choice of the
+%   degradation test): with FM.unk in PP.fuse, on C1d's clean validation
 %   episodes (clean_wide_specs.m, the independent clean geometries of CV), at the reference
 %   monitor (C.confirm, the drop alarm of form mode at threshold thr), with unk_mode 'all' and
 %   retention 0.95 and 0.99, the whole monitor's clean false-change share under U must be at most

@@ -983,8 +983,8 @@ for c = 1:size(cp, 1)
             100 * mean(~isfinite(Rb.t_rec_det(m))), cp{c, 4}); %#ok<AGROW>
         Kp.(cp{c, 3}).(types{t, 1}) = struct('per', [dp dlo dhi], 'per_red', [rr rlo rhi], 'gput', [dg glo ghi], ...
             'trec', [dt tlo thi], 'n_both', nnz(f));
-        if strcmp(cp{c, 1}, 'rule_core') && strcmp(cp{c, 2}, 'blind_core')           % the pair D121 item 3 reads
-            Us = rr_us();                                     % D121 item 3: the receiver-robust column, a side reading beside the pair
+        if strcmp(cp{c, 1}, 'rule_core') && strcmp(cp{c, 2}, 'blind_core')           % the registered pair
+            Us = rr_us();                                     % the receiver-robust column, a side reading beside the pair
             rrc = {rr_column([dlo dhi], Us.per), rr_column([glo ghi], Us.gput), rr_column([tlo thi], Us.trec)};
             Kp.(cp{c, 3}).(types{t, 1}).rr = rrc;
             lines{end+1} = sprintf(['  receiver-robust (U_s, D2c; D121 item 3, side reading, the registered pair above stands) %-10s rule_core - ' ...

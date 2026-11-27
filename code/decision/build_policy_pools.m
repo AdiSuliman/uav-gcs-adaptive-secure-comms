@@ -62,7 +62,7 @@
 % geometries of the same link model (MODEL_TAG) and only the test block differs, only
 % the test, edge-speed and second test splits are simulated. PP.det_id identifies the
 % detector (detector_id.m); pools of another detector are never reused.
-% Only with "core3_pools": true in profile.json (wf_options.m; D121 item 16, P-B) every frame is also scored
+% Only with "core3_pools": true in profile.json (wf_options.m) every frame is also scored
 % by this checkout's B3c three-state CNN (core3_model.m, pool_cell.m probs3), for rule_core3 in C2e; its
 % id is in the cells' key and in PP.core3_id, and pools of another id are never reused. Condition (a) is
 % checked here: without the model nothing is scored and PP.core3_not_run holds the statement for the book.
