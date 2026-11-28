@@ -1204,7 +1204,7 @@ cl = onCleanup(@() stub_off(d)); %#ok<NASGU>
 verifyEqual(tc, which('pool_cell'), fullfile(d, 'pool_cell.m'));
 N = 6; nS = 2; A = {'no_action', 'power_control'};
 S = struct('cases', struct('threat', 'jamming', 'field', '', 'level', NaN), ...
-    'VAR', struct('n_rx', 3, 'gcs', 0, 'loss', 0, 'ref', 1), 'jobs', [1 1], 'p0', struct(), 'ACTIONS', {A}, ...
+    'VAR', struct('n_rx', 3, 'gcs', 0, 'loss', 0, 'ref', 1), 'jobs', [1 1], 'p0', struct('ant_aperture_m', 1.2, 'carrier_freq', 2.4e9), 'ACTIONS', {A}, ...
     'EBNO', [5 9], 'geo', {repmat({struct('seed', 1:N, 'speed', 50 * ones(1, N), 'run', surv3_run_id(1:N))}, 1, nS)}, ...
     'opt', [], 'nS', nS, 'N_GEOM', N, 'clean', {{struct('ber', [1e-3 1e-3], 'fer', [0 0])}}, ...
     'C', struct('ber_floor', 1e-5), 'RATIO', 2);
@@ -1238,7 +1238,7 @@ geo = repmat({struct('seed', 1:N, 'speed', 50 * ones(1, N), 'run', surv3_run_id(
 own = struct('ber', [2e-3 5e-4 1e-5], 'fer', [0.6 0.1 0]);
 sys = struct('ber', [4e-3 4e-3 4e-3], 'fer', [0.6 0.1 0]);
 S1 = struct('cases', struct('threat', 'jamming', 'field', '', 'level', NaN), ...
-    'VAR', struct('n_rx', 3, 'gcs', 0, 'loss', 0, 'ref', 1), 'jobs', [1 1], 'p0', struct(), 'ACTIONS', {A}, ...
+    'VAR', struct('n_rx', 3, 'gcs', 0, 'loss', 0, 'ref', 1), 'jobs', [1 1], 'p0', struct('ant_aperture_m', 1.2, 'carrier_freq', 2.4e9), 'ACTIONS', {A}, ...
     'EBNO', [0 6 12], 'geo', {geo}, 'opt', [], 'nS', nS, 'N_GEOM', N, 'clean', {{own, sys}}, ...
     'C', struct('ber_floor', 1e-4), 'RATIO', 2);
 S2 = S1; S2.V2 = true; S2.geo_sh = [];
@@ -4161,6 +4161,53 @@ verifyEqual(tc, p.ant_spacing_wl, ant_spacing(p), 'AbsTol', 1e-12);
 verifyEqual(tc, p.ant_spacing_wl, base_params().ant_spacing_wl * 2 / 3, 'AbsTol', 1e-12);
 verifyEqual(tc, p.int_aoa_deg, [42.4 -42.3 62.7]);
 verifyFalse(tc, isfile('profile.json'));
+end
+
+function test_antenna_spacing_overrides(tc)
+% A change of n_rx sets the element spacing from it (antenna_spacing.m): from profile 3's params
+% (four antennas) a survivability-options job at three and two antennas hands its pool cell
+% (a stand-in that keeps the params it gets) the spacing of the model those params build, the
+% one idle_rssi.m and emitter_idle.m then read; the stage's other overrides take the same line.
+% init_params.m's spacing is bit for bit the earlier expression at three and four antennas,
+% so params.mat and params_id stay as they were.
+d = fullfile(pwd, 'spacing_stub'); mkdir(d);
+fid = fopen(fullfile(d, 'pool_cell.m'), 'w');
+fprintf(fid, '%s\n', 'function P = pool_cell(p, ~, A, EB, geo, ~, ~)', ...
+    ['save(''' fullfile(d, 'p_seen.mat') ''', ''p'');'], ...
+    'P = cell(numel(EB), numel(A), 1);', 'for s = 1:numel(EB)', '    for a = 1:numel(A)', ...
+    '        P{s, a, 1} = struct(''run'', geo{s}.run, ''ber'', zeros(size(geo{s}.run)), ''fer'', zeros(size(geo{s}.run)));', ...
+    '    end', 'end', 'end');
+fclose(fid);
+addpath(d, '-begin'); clear pool_cell
+cl = onCleanup(@() stub_off(d)); %#ok<NASGU>
+p0 = base_params_n(4); p0.quiet_build = true;
+S = struct('cases', struct('threat', 'jamming', 'field', '', 'level', NaN), ...
+    'VAR', {struct('n_rx', {3, 2}, 'gcs', 0, 'loss', 0, 'ref', 1)}, 'jobs', [1 1; 1 2], 'p0', p0, 'ACTIONS', {{'no_action'}}, ...
+    'EBNO', 9, 'geo', {{struct('seed', 1, 'speed', 50, 'run', surv3_run_id(1))}}, 'opt', [], 'nS', 1, 'N_GEOM', 1, ...
+    'clean', {{struct('ber', 1e-3, 'fer', 0)}}, 'C', struct('ber_floor', 1e-5), 'RATIO', 2);
+mdl = 'UAV_GCS_Threat_Link';
+for j = 1:2
+    pool_job('surv3', S, j);
+    q = load(fullfile(d, 'p_seen.mat')).p;
+    verifyEqual(tc, q.n_rx, S.VAR(j).n_rx);
+    evalc('build_threat_model(q)');
+    ud = get_param([mdl '/Att'], 'UserData');
+    verifyEqual(tc, ud.n_rx, q.n_rx);
+    verifyTrue(tc, isequal(q.ant_spacing_wl, ud.ant_spacing_wl), sprintf('%d antennas: job %.4f, model %.4f', q.n_rx, q.ant_spacing_wl, ud.ant_spacing_wl));
+end
+close_system(mdl, 0);
+for n = [3 4]
+    p = base_params_n(n);
+    verifyTrue(tc, isequal(p.ant_spacing_wl, p.ant_aperture_m / (3e8 / p.carrier_freq) / (p.n_rx - 1)), sprintf('%d antennas', n));
+    verifyTrue(tc, isequal(antenna_spacing(p), p.ant_spacing_wl));
+end
+for f = {'pool_job', 1; 'experiment_survivability_options', 3}'
+    src = fileread(which(f{1}));
+    verifyNumElements(tc, regexp(src, 'p\.n_rx = [^;]+;'), f{2}, f{1});
+    verifyNumElements(tc, regexp(src, 'p\.n_rx = [^;]+; p\.ant_spacing_wl = antenna_spacing\(p\);'), f{2}, f{1});
+end
+verifyNotEmpty(tc, strfind(fileread(which('init_params')), 'params.ant_spacing_wl = antenna_spacing(params);'));
+verifyNotEmpty(tc, strfind(src_of('build_threat_model'), 'p.ant_spacing_wl = antenna_spacing(p);'));
 end
 
 function test_four_antenna_draws(tc)

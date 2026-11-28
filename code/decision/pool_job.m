@@ -58,7 +58,7 @@ switch stage
         out = {rB, rF, rS};
     case 'surv3'
         c = S.cases(S.jobs(j, 1)); v = S.VAR(S.jobs(j, 2));
-        p = S.p0; p.n_rx = v.n_rx; p.gcs_aoa_deg = v.gcs; p.link_loss_db = v.loss; p.active_threat = c.threat;
+        p = S.p0; p.n_rx = v.n_rx; p.ant_spacing_wl = antenna_spacing(p); p.gcs_aoa_deg = v.gcs; p.link_loss_db = v.loss; p.active_threat = c.threat;
         if ~isempty(c.field), p.(c.field) = c.level; end
         if isfield(S, 'V2') && S.V2
             g = S.geo; cr = S.clean;

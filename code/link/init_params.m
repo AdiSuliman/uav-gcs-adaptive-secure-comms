@@ -322,7 +322,7 @@ if isfile('profile.json')             % antenna profile of this checkout (branch
     if isfield(prof, 'n_rx'), params.n_rx = prof.n_rx; end
 end
 params.ant_aperture_m = 1.2;          % distance between the outer antennas [m]
-params.ant_spacing_wl = params.ant_aperture_m / (3e8 / params.carrier_freq) / (params.n_rx - 1);   % element spacing [wavelengths]
+params.ant_spacing_wl = antenna_spacing(params);   % element spacing [wavelengths]
 % Diffuse-fading correlation between adjacent antennas, drawn per flight over the measured
 % range (rx_correlation.m): two antennas 2/3 wavelength apart on a drone had envelope
 % correlations of 0.2-0.62 (Badi et al. 2019, Sec. 4.3, Fig. 7(c)), ours are 3.2-9.6

@@ -2692,7 +2692,7 @@ f = fieldnames(d);
 for i = 1:numel(f)
     if ~isfield(p, f{i}), p.(f{i}) = d.(f{i}); end
 end
-p.ant_spacing_wl = p.ant_aperture_m / (3e8 / p.carrier_freq) / max(p.n_rx - 1, 1);   % same aperture for 2 or 3 antennas
+p.ant_spacing_wl = antenna_spacing(p);   % same aperture for every antenna count
 end
 
 function out = ternary(c, a, b)

@@ -98,7 +98,7 @@ t0 = tic;
 clean = cell(1, 2);
 if ~SV.v2
     parfor (k = 1:2, NWP)
-        p = p0; p.n_rx = VAR(k).n_rx; p.active_threat = 'none';
+        p = p0; p.n_rx = VAR(k).n_rx; p.ant_spacing_wl = antenna_spacing(p); p.active_threat = 'none';
         P = pool_cell(p, 'none', {'no_action'}, EBNO, geo, [], opt);
         clean{k} = struct('ber', cellfun(@(Q) mean(Q.ber), P(:, 1, 1))', 'fer', cellfun(@(Q) mean(double(Q.fer)), P(:, 1, 1))');
     end
@@ -107,7 +107,7 @@ else                                                   % per geometry too; also 
     if ~isempty(geo_sh), CG = [CG, {geo_sh, geo_sh}]; KN = [KN, 1 2]; end
     cl = cell(1, numel(KN));
     parfor (k = 1:numel(KN), NWP)
-        p = p0; p.n_rx = VAR(KN(k)).n_rx; p.active_threat = 'none';
+        p = p0; p.n_rx = VAR(KN(k)).n_rx; p.ant_spacing_wl = antenna_spacing(p); p.active_threat = 'none';
         P = pool_cell(p, 'none', {'no_action'}, EBNO, CG{k}, [], opt);
         cl{k} = surv3_clean(P(:, 1, 1), N_GEOM);
     end
@@ -121,7 +121,7 @@ nJ = size(jobs, 1);
 rec = cell(1, nJ); best = cell(1, nJ);
 w = zeros(1, nJ);
 for j = 1:nJ
-    c = cases(jobs(j, 1)); p = p0; p.n_rx = VAR(jobs(j, 2)).n_rx; p.active_threat = c.threat;
+    c = cases(jobs(j, 1)); p = p0; p.n_rx = VAR(jobs(j, 2)).n_rx; p.ant_spacing_wl = antenna_spacing(p); p.active_threat = c.threat;
     if ~isempty(c.field), p.(c.field) = c.level; end
     w(j) = pool_cost(p, c.threat, ACTIONS, geo, opt);
 end
