@@ -190,6 +190,29 @@ ternary_vs(tc, {'code/gui/demo_gui.m'}, 'ternaryStr');
 verifyEmpty(tc, regexp(src_of('demo_gui'), 'ternary(Txt|Str)', 'once'));
 end
 
+%% ---------- evaluation/private ----------
+function test_private_vsym_nan_file_time(tc)
+% E2: evaluation/private/vsym_nan.m equals edge_map.m's vsym_nan (with its vsym) and
+% measure_all_kpis.m's vsym for v in {-1, 0, 1, NaN}; evaluation/private/file_time.m equals the
+% file_time of result_status.m and measure_all_kpis.m on a file, a missing file and a folder. The
+% private files are copied out under new names (private/ is visible to evaluation/ only).
+pv = fullfile(tc.TestData.root, 'code', 'evaluation', 'private');
+nv = new_copy(tc, fullfile(pv, 'vsym_nan.m'), 'vsym_nan', 'new_vsym_nan');
+nt = new_copy(tc, fullfile(pv, 'file_time.m'), 'file_time', 'new_file_time');
+ov = {old_fn(tc, 'code/evaluation/edge_map.m', {'vsym_nan', 'vsym'}, 'vsn_edge'), ...
+    old_fn(tc, 'code/evaluation/measure_all_kpis.m', {'vsym'}, 'vsn_kpis')};
+for v = [-1 0 1 NaN]
+    for q = 1:numel(ov), verifyEqual(tc, nv(v), ov{q}(v), sprintf('v %g, copy %d', v, q)); end
+end
+f = fullfile(tc.TestData.tmp, 'ft.txt'); write_text(f, 'x');
+ot = {old_fn(tc, 'code/evaluation/result_status.m', {'file_time'}, 'ft_rs'), ...
+    old_fn(tc, 'code/evaluation/measure_all_kpis.m', {'file_time'}, 'ft_kpis')};
+for g = {f, fullfile(tc.TestData.tmp, 'none.txt'), tc.TestData.tmp}
+    for q = 1:numel(ot), verifyEqual(tc, nt(g{1}), ot{q}(g{1}), sprintf('%s, copy %d', g{1}, q)); end
+end
+verifyEqual(tc, nt(fullfile(tc.TestData.tmp, 'none.txt')), -inf);
+end
+
 %% ---------- helpers ----------
 function ternary_vs(tc, rels, name)
 % ternary equals the local copy name of each file on logical, numeric, char, cell, struct and
@@ -220,6 +243,16 @@ end
 
 function put(f, b)
 fid = fopen(f, 'w'); fwrite(fid, b, 'uint8'); fclose(fid);
+end
+
+function f = new_copy(tc, file, name, fn)
+% The function file file (a private one) renamed fn, in a folder on the path; f is its handle.
+s = regexprep(fileread(file), ['\<' name '\('], [fn '('], 'once');
+dd = fullfile(tc.TestData.tmp, fn); mkdir(dd);
+write_text(fullfile(dd, [fn '.m']), s);
+addpath(dd); clear(fn);
+tc.addTeardown(@() fixture_off(dd, fn));
+f = str2func(fn);
 end
 
 function f = old_fn(tc, rel, names, tag)

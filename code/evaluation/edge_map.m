@@ -1606,10 +1606,6 @@ function s = vsym(v)
 s = {'N', 'U', 'C'}; s = s{v + 2};
 end
 
-function s = vsym_nan(v)
-if isnan(v), s = '-'; else, s = vsym(v); end
-end
-
 function s = cell_txt(V, f, fl)
 % value [lo, hi] n verdict, in %. fl true (REC and PROT per flight): the share of the flights whose
 % every onset is held beside it, where it differs from the share of held onsets.

@@ -105,7 +105,3 @@ end
 function e = entry(f, why)
 e = struct('file', f, 'present', isfile(f), 'stale', isfile(f) && ~isempty(why), 'why', strjoin(why, '; '));
 end
-
-function t = file_time(f)
-if isfile(f), t = dir(f).datenum; else, t = -inf; end
-end

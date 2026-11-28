@@ -83,10 +83,11 @@ function test_hooks_off_are_the_parent(tc)
 % returns its input (test_dqn_call_and_key), and the run_cache keys gain nothing.
 H = {'code/decision/evaluate_policies.m', 1; 'code/decision/experiment_combo_generalization.m', 5; ...
     'code/decision/experiment_unknown_threat.m', 5; 'code/evaluation/edge_map.m', 6; 'code/evaluation/measure_latency.m', 4};
-CUT = {'code/evaluation/edge_map.m', {'function out = ternary(c, a, b)', 'if c, out = a; else, out = b; end', 'end'}};   % its local ternary is code/ternary.m
+CUT = {'code/evaluation/edge_map.m', {{'function out = ternary(c, a, b)', 'if c, out = a; else, out = b; end', 'end'}, ...
+    {'function s = vsym_nan(v)', 'if isnan(v), s = ''-''; else, s = vsym(v); end', 'end'}}};   % code/ternary.m, evaluation/private/vsym_nan.m
 for k = 1:size(H, 1)
     cut = {}; if strcmp(H{k, 1}, CUT{1}), cut = CUT{2}; end
-    [missing, added] = line_diff(tc, tc.TestData.tree_rev, H{k, 1}, cut);
+    [missing, added] = line_diff(tc, tc.TestData.tree_rev, H{k, 1}, cut{:});
     if k == 1, added = added(~contains(added, 'adopt_options(''opt''') & ~contains(added, 'ADP = adopt_options(cfg6)') & ...
             ~contains(added, 'FRESH && ADP.on') & ~contains(added, 'adopt_options(''note'', ADP)')); end   % the rule fix's hooks
     verifyEqual(tc, missing, {}, H{k, 1});
@@ -601,11 +602,12 @@ for k = 1:numel(x), fileattrib(fullfile(x(k).folder, x(k).name), '+w'); end
 rmdir(d, 's');
 end
 
-function [missing, added] = line_diff(tc, rev, rel, cut)
-% Code lines only: whole-line comments and blank lines are left out on both sides. cut: consecutive
-% code lines of rev's file, there once, left out of it.
+function [missing, added] = line_diff(tc, rev, rel, varargin)
+% Code lines only: whole-line comments and blank lines are left out on both sides. varargin: blocks of
+% consecutive code lines of rev's file, each there once, left out of it.
 old = code_lines(rev_lines(tc, rev, rel));
-if nargin > 3 && ~isempty(cut)
+for c = varargin
+    cut = c{1};
     i = find(arrayfun(@(k) isequal(old(k:k + numel(cut) - 1), cut), 1:numel(old) - numel(cut) + 1));
     assertNumElements(tc, i, 1, [rel ': the cut lines']);
     old(i:i + numel(cut) - 1) = [];

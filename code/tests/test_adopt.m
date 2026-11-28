@@ -128,7 +128,8 @@ for f = {'decision/rule_based_policy.m', 'decision/rule_fix.m', 'decision/policy
         'decision/rollout_policy.m'}
     verifyTrue(tc, same_rev(tc, tc.TestData.base, tc.TestData.hop_rev, ['code/' f{1}]), f{1});   % the hop reading's test read holds the rule fix's layer
 end
-CUT = struct('lect_kpis', {{'', 'function out = ternary(c, a, b)', 'if c, out = a; else, out = b; end', 'end'}});   % code/ternary.m
+CUT = struct('lect_kpis', {{'', 'function out = ternary(c, a, b)', 'if c, out = a; else, out = b; end', 'end'}}, ...
+    'result_status', {{'', 'function t = file_time(f)', 'if isfile(f), t = dir(f).datenum; else, t = -inf; end', 'end'}});   % code/ternary.m, evaluation/private/file_time.m
 for f = {'evaluation/measure_all_kpis.m', 'evaluation/build_kpi_dashboard.m', 'evaluation/export_report_numbers.m', ...
         'evaluation/lect_kpi_table.m', 'evaluation/result_status.m', 'evaluation/lect_kpis.m'}
     [~, nm] = fileparts(f{1}); cut = {}; if isfield(CUT, nm), cut = CUT.(nm); end
