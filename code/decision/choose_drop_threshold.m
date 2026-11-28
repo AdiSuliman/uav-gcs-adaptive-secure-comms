@@ -240,7 +240,7 @@ VAL = struct('mode', FM, 'grid', GR, 'fa_k', [], 'fa_n', size(Ecl, 1), 'fa_up', 
 for f = 1:2
     for j = 1:numel(GR{f})
         a = confirm_alarm(drop_alarm_seq(Ecl, FM{f}, GR{f}(j)), CF);
-        VAL(f).fa_k(j) = sum(any(a, 2)); VAL(f).fa_up(j) = cp_upper(VAL(f).fa_k(j), size(Ecl, 1));
+        VAL(f).fa_k(j) = sum(any(a, 2)); VAL(f).fa_up(j) = cp_upper(VAL(f).fa_k(j), size(Ecl, 1), true);
         a = confirm_alarm(drop_alarm_seq(Epl, FM{f}, GR{f}(j)), CF);
         a(Opl > (0:T-1)) = false;                            % confirmed from the onset on
         [hit, t1] = max(a, [], 2);
@@ -355,7 +355,7 @@ else
         for m = 1:numel(MON)
             tk = strsplit(MON{m}); cf = sscanf(tk{2}, '%d/%d')';
             k = arrayfun(@(t) sum(any(monitor_confirm(Tc, drop_alarm, t, cf, cs), 2)), [GF, Inf]);
-            up = arrayfun(@(x) cp_upper(x, ncl), k);
+            up = arrayfun(@(x) cp_upper(x, ncl, true), k);
             j = find(up(1:end-1) <= FA_BOUND, 1);
             adm = ~isempty(j); if ~adm, j = numel(GF); end
             cv = monitor_confirm(Tv, drop_alarm, GF(j), cf, cs);
@@ -382,9 +382,9 @@ else
             x = R{s}(m);
             rw{end+1} = sprintf(['    %-15s threshold %6.1f %-4s %s, false alarms %d/%d (bound %.2f%%); other paths alone ' ...
                 '%d/%d (bound %.2f%%)'], MON{m}, x.pick, drop_unit(drop_alarm), ternary(x.admissible, 'admissible', ...
-                'NONE ADMISSIBLE: the least sensitive'), x.k, ncl, 100 * cp_upper(x.k, ncl), x.k_other, ncl, ...
-                100 * cp_upper(x.k_other, ncl)); %#ok<SAGROW>
-            if ~x.admissible && cp_upper(x.k_other, ncl) > FA_BOUND
+                'NONE ADMISSIBLE: the least sensitive'), x.k, ncl, 100 * cp_upper(x.k, ncl, true), x.k_other, ncl, ...
+                100 * cp_upper(x.k_other, ncl, true)); %#ok<SAGROW>
+            if ~x.admissible && cp_upper(x.k_other, ncl, true) > FA_BOUND
                 rw{end+1} = sprintf(['      the other paths alone break the %.0f%% bound under %s: the monitor''s no_action ' ...
                     'bound cannot meet %.0f%%'], 100 * FA_BOUND, MON{m}, 100 * FA_BOUND); %#ok<SAGROW>
             end
@@ -430,7 +430,7 @@ else
         MONP(m).lat = delays(monitor_confirm(Tv, drop_alarm, PB.pick, MONP(m).cf, confirm_sweep), Tv.onset, thv, onv, thn);
         rw{end+1} = sprintf(['    %-15s threshold by the drop path''s own budget (D121 item 4, after CLT): %6.1f %s, first ' ...
             'confirmed by the drop alarm %d/%d of the fit half (bound %.2f%% <= 2.0%%); whole monitor %d/%d (bound %.2f%%)'], ...
-            MON{m}, PB.pick, drop_unit(drop_alarm), PB.k, PB.n, 100 * PB.bound, MONP(m).k, ncl, 100 * cp_upper(MONP(m).k, ncl)); %#ok<AGROW>
+            MON{m}, PB.pick, drop_unit(drop_alarm), PB.k, PB.n, 100 * PB.bound, MONP(m).k, ncl, 100 * cp_upper(MONP(m).k, ncl, true)); %#ok<AGROW>
         rw{end+1} = sprintf('      delays median / p90 / never: %s', strjoin(cellfun(@(n, a, b, c) sprintf('%s %g/%g/%.1f%%', ...
             n, a, b, c), MONP(m).lat.threat, num2cell(MONP(m).lat.median), num2cell(MONP(m).lat.p90), ...
             num2cell(100 * MONP(m).lat.never), 'UniformOutput', false), ', ')); %#ok<AGROW>
@@ -616,11 +616,6 @@ function x = fill_inf(x)
 x(isnan(x)) = Inf;
 end
 
-function u = cp_upper(k, n)
-% One-sided 95% Clopper-Pearson upper bound of a binomial proportion (NaN without trials).
-if n == 0, u = NaN; elseif k >= n, u = 1; else, u = betaincinv(0.95, k + 1, n - k); end
-end
-
 function t = n_geo(CV)
 if isempty(CV), t = '0'; else, t = sprintf('%d', CV.n_geom); end
 end
@@ -723,7 +718,7 @@ for sw = 1:2
     for m = 1:numel(MON)
         tk = strsplit(MON{m}); cf = sscanf(tk{2}, '%d/%d')';
         k = arrayfun(@(t) sum(any(monitor_confirm(Tc, drop_alarm, t, cf, cs), 2)), [GF, Inf]);
-        up = arrayfun(@(x) cp_upper(x, ncl), k);
+        up = arrayfun(@(x) cp_upper(x, ncl, true), k);
         j = find(up(1:end-1) <= FA, 1);
         adm = ~isempty(j); if ~adm, j = numel(GF); end
         cv = monitor_confirm(Tv, drop_alarm, GF(j), cf, cs);
@@ -744,7 +739,7 @@ function [P, rw] = clt_rechoose(P, name, Tc, Tcf, Tv, onv, thv, thn, drop_alarm,
 % half Tcf (drop_path_pick.m), else the least sensitive.
 cf = P.cf;
 k = arrayfun(@(t) sum(any(monitor_confirm(Tc, drop_alarm, t, cf, cs, [], tau), 2)), [GF, Inf]);
-up = arrayfun(@(x) cp_upper(x, ncl), k);
+up = arrayfun(@(x) cp_upper(x, ncl, true), k);
 j = find(up(1:end-1) <= FA, 1);
 adm = ~isempty(j); if ~adm, j = numel(GF); end
 P.path_budget = struct('admissible', false, 'pick', NaN, 'j', NaN, 'k', NaN, 'n', size(Tcf.eg, 1), 'bound', NaN, 'used', false);
@@ -776,7 +771,7 @@ function p = cp_pass_prob(rate, n)
 % x5 the largest count whose bound is <= 5% (descriptive).
 if n == 0 || isnan(rate), p = NaN; return; end
 x5 = -1;
-while x5 + 1 < n && cp_upper(x5 + 1, n) <= 0.05, x5 = x5 + 1; end
+while x5 + 1 < n && cp_upper(x5 + 1, n, true) <= 0.05, x5 = x5 + 1; end
 if x5 < 0, p = 0; else, p = binocdf(x5, n, rate); end
 end
 
@@ -794,7 +789,7 @@ for which = 1:2
     for m = 1:numel(MON)
         tk = strsplit(MON{m}); cf = sscanf(tk{2}, '%d/%d')';
         k = arrayfun(@(t) sum(any(monitor_confirm(Tc, drop_alarm, t, cf, CS), 2)), [GF, Inf]);
-        up = arrayfun(@(x) cp_upper(x, ncl), k);
+        up = arrayfun(@(x) cp_upper(x, ncl, true), k);
         j = find(up(1:end-1) <= FA, 1);
         adm = ~isempty(j);
         if ~adm                                              % the drop path's own-budget rescue, at this calibration's share
@@ -803,7 +798,7 @@ for which = 1:2
         end
         kk = sum(any(monitor_confirm(Tck, drop_alarm, GF(j), cf, CS), 2));
         cv = monitor_confirm(Tv, drop_alarm, GF(j), cf, CS);
-        R(m) = struct('cf', cf, 'pick', GF(j), 'admissible', adm, 'k', kk, 'n', nk, 'bound', cp_upper(kk, nk), ...
+        R(m) = struct('cf', cf, 'pick', GF(j), 'admissible', adm, 'k', kk, 'n', nk, 'bound', cp_upper(kk, nk, true), ...
             'lat', delays(cv, Tv.onset, thv, onv, thn), 'ppass', cp_pass_prob(kk / nk, n6));
     end
     if which == 1, CAL.R5 = R; else, CAL.R35 = R; end

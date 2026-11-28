@@ -28,6 +28,28 @@ ternary_vs(tc, {'code/decision/aprime_admit.m', 'code/decision/choose_drop_thres
     'code/dev/dev_d91_compare.m', 'code/dev/dev_fec_burst.m'}, 'ternary');
 end
 
+%% ---------- cp_upper ----------
+function test_cp_upper_both_forms(tc)
+% Row 2: cp_upper(k, n) is the 1-at-n=0 copies' (lb_adopt, nb_pick), cp_upper(k, n, true) the
+% NaN-at-n=0 copies' (choose_drop_threshold, clt_step, dconf_step), for n = 0..60, k = 0..n.
+one = {'code/decision/lb_adopt.m', 'code/decision/nb_pick.m'};
+nan0 = {'code/decision/choose_drop_threshold.m', 'code/decision/clt_step.m', 'code/decision/dconf_step.m'};
+F = [cellfun(@(r) {old_fn(tc, r, {'cp_upper'}, ['cp1_' strrep(r(15:end - 2), '_', '')]), false}, one, 'UniformOutput', false), ...
+    cellfun(@(r) {old_fn(tc, r, {'cp_upper'}, ['cpn_' strrep(r(15:end - 2), '_', '')]), true}, nan0, 'UniformOutput', false)];
+R = [one, nan0];
+for q = 1:numel(F)
+    old = F{q}{1}; nf = F{q}{2};
+    for n = 0:60
+        for k = 0:n
+            if nf, u = cp_upper(k, n, true); else, u = cp_upper(k, n); end
+            verifyTrue(tc, isequaln(u, old(k, n)), sprintf('%s: k %d, n %d', R{q}, k, n));
+        end
+    end
+    if ~nf, verifyTrue(tc, isequaln(cp_upper(0, 0, false), old(0, 0)), R{q}); end
+end
+verifyEqual(tc, cp_upper(0, 0), 1); verifyTrue(tc, isnan(cp_upper(0, 0, true)));
+end
+
 %% ---------- helpers ----------
 function ternary_vs(tc, rels, name)
 % ternary equals the local copy name of each file on logical, numeric, char, cell, struct and

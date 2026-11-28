@@ -76,11 +76,6 @@ q = sort(sum(Sn(idx), 1) ./ sum(Sd(idx), 1));
 lo = q(max(1, round(0.05 * B)));
 end
 
-function u = cp_upper(k, n)
-% One-sided 95% Clopper-Pearson upper bound of a binomial proportion.
-if k >= n, u = 1; else, u = betaincinv(0.95, k + 1, n - k); end
-end
-
 function t = verdict(ok)
 if ok, t = 'PASS'; else, t = 'FAIL'; end
 end

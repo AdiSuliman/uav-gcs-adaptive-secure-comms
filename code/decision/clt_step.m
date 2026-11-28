@@ -65,13 +65,13 @@ for m = 1:numel(MON)
     for j = 1:numel(G)
         B = budget(Tk, form, thr, cf, cs, G(j), '');
         k(j) = B.lb;
-        if cp_upper(k(j), nk) > SH, break; end
+        if cp_upper(k(j), nk, true) > SH, break; end
         jp = j;
     end
     L(m).k = k; L(m).miss = jp == 0; L(m).tau = G(max(jp, 1));
     tau = L(m).tau;
     lines{end+1} = sprintf('  %-15s threshold %6.1f: lost-branch-first clean episodes per grid value %s -> tau_hi %s%s', MON{m}, thr, ...
-        strjoin(arrayfun(@(j) sprintf('%s %d (bound %.2f%%)', gn{j}, k(j), 100 * cp_upper(k(j), nk)), find(~isnan(k)), ...
+        strjoin(arrayfun(@(j) sprintf('%s %d (bound %.2f%%)', gn{j}, k(j), 100 * cp_upper(k(j), nk, true)), find(~isnan(k)), ...
         'UniformOutput', false), ', '), tau_txt(tau), ternary(L(m).miss, sprintf(' (MISS: Inf already exceeds %.1f%%)', 100 * SH), '')); %#ok<AGROW>
     c0 = monitor_confirm(Tv, form, thr, cf, cs);
     c1 = monitor_confirm(Tv, form, thr, cf, cs, [], tau);
@@ -128,7 +128,7 @@ end
 n = size(c, 1);
 B = struct('n', n, 'k', numel(i1), 'lb', sum(~c1(ix)), 'drop', sum(~cn(ix)), 'rest', sum(~c2(ix)));
 sh = [0.015 0.02 0.015]; v = [B.lb B.drop B.rest];
-up = arrayfun(@(x) cp_upper(x, n), v);
+up = arrayfun(@(x) cp_upper(x, n, true), v);
 B.met = all(up <= sh);
 line = sprintf(['%s: clean episodes confirmed %d/%d; first by the lost-branch class %d (bound %.2f%%, share 1.5%%), the drop ' ...
     'alarm %d (bound %.2f%%, share 2.0%%), degradation and the other classes %d (bound %.2f%%, share 1.5%%): union bound %s'], ...
@@ -161,11 +161,6 @@ end
 
 function x = fill_inf(x)
 x(isnan(x)) = Inf;
-end
-
-function u = cp_upper(k, n)
-% One-sided 95% Clopper-Pearson upper bound of a binomial proportion (NaN without trials).
-if n == 0, u = NaN; elseif k >= n, u = 1; else, u = betaincinv(0.95, k + 1, n - k); end
 end
 
 function t = tau_txt(tau)

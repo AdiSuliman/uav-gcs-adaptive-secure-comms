@@ -38,8 +38,3 @@ function c = near(c, v, tol)
 m = max(v);
 if ~isnan(m), c = c(v >= m - tol); end
 end
-
-function u = cp_upper(k, n)
-% One-sided 95% Clopper-Pearson upper bound of a binomial proportion.
-if k >= n, u = 1; else, u = betaincinv(0.95, k + 1, n - k); end
-end
