@@ -13,6 +13,7 @@ function setupOnce(tc)
 tc.TestData.root = fileparts(fileparts(fileparts(mfilename('fullpath'))));
 addpath(fullfile(tc.TestData.root, 'code'));
 setup_paths;
+addpath(fullfile(tc.TestData.root, 'code', 'tests', 'helpers'));
 tc.TestData.cwd = pwd;
 tc.TestData.tmp = tempname; mkdir(tc.TestData.tmp); cd(tc.TestData.tmp);
 tc.TestData.base = 'cc2d4f1';                                    % the commit this branch starts from
@@ -696,8 +697,12 @@ added = new(~kept);
 end
 
 function tf = same_as_rev(tc, rev, rel)
-% This checkout's rel is, line ends aside, the file commit rev holds.
-tf = isequal(rev_lines(tc, rev, rel), regexp(strrep(fileread(fullfile(tc.TestData.root, rel)), char(13), ''), '\n', 'split'));
+% This checkout's rel is, line ends aside and the defect fixes made since undone (defect_swaps.m),
+% the file commit rev holds.
+t = strrep(fileread(fullfile(tc.TestData.root, rel)), char(13), '');
+sw = defect_swaps(rel);
+for k = 1:size(sw, 1), t = strrep(t, sw{k, 1}, sw{k, 2}); end
+tf = isequal(rev_lines(tc, rev, rel), regexp(t, '\n', 'split'));
 end
 
 function tf = same_rev(tc, r1, r2, rel)

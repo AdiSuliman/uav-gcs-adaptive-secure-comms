@@ -6754,6 +6754,42 @@ src = fileread(which('measure_latency'));
 verifyNotEmpty(tc, strfind(src, '[kindP, agP, optP] = policy_setup(dep, Q, sel, [], [], [], na);'));
 end
 
+function test_result_status_det_id_error(tc)
+% A detector identity that cannot be computed (a fusion.mat without N) leaves no file that
+% carries one unchecked: the latency and the edge map count as STALE with that reason, the
+% policy evaluation (no detector identity) is judged as before.
+d = fullfile(tc.TestData.tmp, 'status_det'); mkdir(fullfile(d, 'data')); mkdir(fullfile(d, 'results'));
+c0 = cd(d); back = onCleanup(@() cd(c0));
+ood = struct('score', 'last', 'win', 3); classes = {'none'}; trained_at = 7; %#ok<NASGU>
+save('data/trained_detector.mat', 'ood', 'classes', 'trained_at');
+T = struct('retain', 0.95, 'maha', -2, 'maha_val', [-3; -1], 'win', 3, 'score', 'last'); save('data/ood_thresholds.mat', 'T');
+FM = struct('mu', zeros(1, 3)); N = 4; q_thr = 4; save('data/fusion.mat', 'FM', 'N', 'q_thr');
+id = detector_id(trained_at, ood, fusion_model());
+agent = struct('dense', struct('W', {{1, 2}}, 'b', {{0, 0}})); confirm = [4 5]; alarm_mode = 'class_drop'; drop_db = 5;
+deployed = 'dqn_esc'; rule_sel = struct('alarm_mode', 'class_drop', 'confirm', [5 5], 'drop_db', 6); det_id = id;
+maha_thr = T.maha;
+save('data/trained_dqn.mat', 'agent', 'confirm', 'alarm_mode', 'drop_db', 'deployed', 'rule_sel', 'det_id', 'maha_thr');
+st = policy_stamp(load('data/trained_dqn.mat'));
+pause(1.1);
+LAT = struct('det_id', id, 'policy_stamp', st); save('results/latency.mat', 'LAT');
+KP = struct('policy_stamp', st); save('results/policy_evaluation.mat', 'KP');
+pause(1.1);
+EM = struct('det_id', id, 'policy_stamp', st); save('results/edge_map.mat', 'EM');
+S = result_status();
+for f = {'results/latency.mat', 'results/policy_evaluation.mat', 'results/edge_map.mat'}
+    verifyFalse(tc, status_of(S, f{1}).stale, f{1});
+end
+save('data/fusion.mat', 'FM', 'q_thr');                               % no N: fusion_model.m errors
+verifyError(tc, @() detector_id(trained_at, ood, fusion_model()), 'MATLAB:nonExistentField');
+S = result_status();
+for f = {'results/latency.mat', 'results/edge_map.mat'}
+    e = status_of(S, f{1});
+    verifyTrue(tc, e.stale, f{1});
+    verifySubstring(tc, e.why, 'detector identity not computable', f{1});
+end
+verifyFalse(tc, status_of(S, 'results/policy_evaluation.mat').stale);
+end
+
 function e = status_of(S, f)
 % The entry of result_status.m for file f.
 e = S(strcmp({S.file}, f));

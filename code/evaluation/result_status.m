@@ -22,14 +22,16 @@ function S = result_status()
 %                                   be rerun, so data/trained_detector.mat, ood_thresholds.mat
 %                                   and fusion.mat stay as they were from B3r on, but for D111's
 %                                   FM.unk (unk_write.m 'base_ok': the class path is unchanged)
-%   A file without its identity fields counts as stale.
-cur_det = ''; cur_pol = ''; t_det = -inf;
+%   A file without its identity fields counts as stale, and so does a file that carries the
+%   detector's identity when that identity cannot be computed.
+cur_det = ''; cur_pol = ''; t_det = -inf; det_err = '';
 if all(isfile({'data/trained_detector.mat', 'data/ood_thresholds.mat'}))
     D = load('data/trained_detector.mat', 'trained_at', 'ood');
     if isfield(D, 'trained_at'), t_det = D.trained_at; end
     try
         cur_det = detector_id(D.trained_at, D.ood, fusion_model());
-    catch
+    catch e
+        det_err = sprintf('detector identity not computable (%s)', e.message);
     end
 end
 if isfile('data/trained_dqn.mat')
@@ -41,7 +43,7 @@ S = struct('file', {}, 'present', {}, 'stale', {}, 'why', {});
 f = 'results/latency.mat'; why = {};
 if isfile(f)
     L = load(f, 'LAT'); L = L.LAT;
-    why = [why, id_check(L, 'det_id', cur_det, 'another detector'), id_check(L, 'policy_stamp', cur_pol, 'another deployed policy')];
+    why = [why, det_check(L, cur_det, det_err), id_check(L, 'policy_stamp', cur_pol, 'another deployed policy')];
     if t(f) < t('data/trained_dqn.mat'), why{end+1} = 'older than data/trained_dqn.mat'; end
 end
 S(end+1) = entry(f, why);
@@ -55,7 +57,7 @@ S(end+1) = entry(f, why);
 f = 'results/edge_map.mat'; why = {};
 if isfile(f)
     E = load(f, 'EM'); E = E.EM;
-    why = [id_check(E, 'det_id', cur_det, 'another detector'), id_check(E, 'policy_stamp', cur_pol, 'another deployed policy')];
+    why = [det_check(E, cur_det, det_err), id_check(E, 'policy_stamp', cur_pol, 'another deployed policy')];
     if t(f) < t('results/policy_evaluation.mat'), why{end+1} = 'older than results/policy_evaluation.mat'; end
 end
 S(end+1) = entry(f, why);
@@ -100,6 +102,11 @@ if isempty(cur), return; end
 if ~isfield(X, field) || isempty(X.(field)), why = {sprintf('no %s', field)};
 elseif ~strcmp(X.(field), cur), why = {sprintf('%s of %s', field, what)};
 end
+end
+
+function why = det_check(X, cur, err)
+% Reason the detector identity of X is not the current one; err when that cannot be computed.
+if ~isempty(err), why = {err}; else, why = id_check(X, 'det_id', cur, 'another detector'); end
 end
 
 function e = entry(f, why)
