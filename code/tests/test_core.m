@@ -6032,6 +6032,42 @@ verifyTrue(tc, all(isnan(Fc.crc_fail(1:2:end))) && ~isnan(F.crc_fail(1)));   % t
 close_system(mdl, 0);
 end
 
+function test_extract_absent_outputs(tc)
+% extract_closed_loop_frames.m reads the outputs the run logged (out.who): a stand-in holding
+% every one of them gives the run's own frames without a warning; without Thr_act the threat
+% counts as on the air in every frame, with a warning once per session; a Thr_act one sample
+% short of the frames repeats its last sample quietly, more than one short warns, once; a
+% Thr_comp of another size stops.
+p = base_params(); p.quiet_build = true; p.active_threat = 'jamming';
+mdl = 'UAV_GCS_Threat_Link';
+evalc('build_threat_model(p)');
+set_link_snr(mdl, 8 + 10*log10(p.bits_per_symbol) - 10*log10(p.sps), p);
+link_seed(mdl, 31, 160);
+o = sim(mdl, 'StopTime', num2str(7 * p.frame_duration));
+F = extract_closed_loop_frames(o, p, 20); nf = F.nf;
+w = o.who; V = struct();
+for i = 1:numel(w), V.(w{i}) = o.get(w{i}); end
+clear extract_closed_loop_frames
+Ff = verifyWarningFree(tc, @() extract_closed_loop_frames(fake_simout(V, mdl), p, 20));
+verifyTrue(tc, isequaln(Ff, F));
+F0 = verifyWarning(tc, @() extract_closed_loop_frames(fake_simout(rmfield(V, 'Thr_act'), mdl), p, 20), ...
+    'extract_closed_loop_frames:absent');
+verifyEqual(tc, F0.act, ones(1, nf));
+verifyTrue(tc, isequaln(rmfield(F0, 'act'), rmfield(F, 'act')));
+verifyWarningFree(tc, @() extract_closed_loop_frames(fake_simout(rmfield(V, 'Thr_act'), mdl), p, 20));
+s = squeeze(V.Thr_act); s = reshape(s(1:nf), 1, []);
+V1 = V; V1.Thr_act = s(1:nf - 1);
+F1 = verifyWarningFree(tc, @() extract_closed_loop_frames(fake_simout(V1, mdl), p, 20));
+verifyEqual(tc, F1.act, [s(1:nf - 1) s(nf - 1)]);
+V3 = V; V3.Thr_act = s(1:nf - 3);
+F3 = verifyWarning(tc, @() extract_closed_loop_frames(fake_simout(V3, mdl), p, 20), 'extract_closed_loop_frames:pad');
+verifyEqual(tc, F3.act, [s(1:nf - 3) repmat(s(nf - 3), 1, 3)]);
+verifyWarningFree(tc, @() extract_closed_loop_frames(fake_simout(V3, mdl), p, 20));
+V5 = V; V5.Thr_comp = zeros(nf, 5);
+verifyError(tc, @() extract_closed_loop_frames(fake_simout(V5, mdl), p, 20), 'extract_closed_loop_frames:thr_comp');
+close_system(mdl, 0);
+end
+
 function test_pool_cell_fec_twins(tc)
 % pool_cell.m flies a fec_interleave configuration on the run of its twin without it: the
 % frames of every configuration are those it gets when simulated alone, and map and

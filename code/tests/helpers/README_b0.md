@@ -9,6 +9,8 @@ with one `addpath` in its `setupOnce`.
   on positions, the `pol_layers` cut in test_core) keep their meaning unchanged because the text is the
   same bytes; none was relaxed. When a file is split, `src_of` is the one place that must return the
   pieces concatenated in their original order, or those asserts must name the piece they pin.
+- `fake_simout(V, mdl)`: a stand-in for a `Simulink.SimulationOutput` (`get`, `who` and the model's
+  name) over a struct of logged signals, for the extraction's absent- and malformed-output tests.
 - `stage_smoke(stages, CFG)`: runs C2g / C2u in smoke mode the way `run_stage` does (`run(name)` with
   `SMOKE` set) with `CFG` in the script's workspace; default `CFG.smoke_all_entities = true`. `run_stage`
   itself hands no `CFG` to its scripts, so its smoke reaches the first entity only. Needs the smoke data

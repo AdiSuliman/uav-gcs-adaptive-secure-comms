@@ -23,6 +23,9 @@ function [F, T] = extract_closed_loop_frames(out, p, delay_bits)
 %   idle, idle_ctx, idle_on; level calibration cal_db.
 % Every field's definition and source, and the p.proc_gain_db and p.fec cases:
 % docs/link_model_notes.md of the documentation repository (uav-gcs-v7-docs).
+% An output the model did not log (Cal_db, Thr_sig, Thr_act, Thr_comp: an older model) falls
+% back with a warning, once per session, as does a Thr_act or Thr_comp more than one sample
+% short of the frames (its last sample repeated); a Thr_comp of another size stops.
 
 NQ = 0; if isfield(p, 'quiet_symbols'), NQ = p.quiet_symbols; end
 if NQ >= p.filter_span, delay_bits = 0; end              % the receiver aligns each frame's bits
@@ -36,12 +39,14 @@ syr = out.get('Rx_S');
 if ismatrix(iqa), iqa = reshape(iqa, size(iqa, 1), 1, []); end
 if isvector(zc), zc = zc(:); end
 [ns, na, nf] = size(iqa);
+logged = out.who;                                        % the run's logged outputs (an older model lacks some)
 cal_db = zeros(1, na);
-try
+if ismember('Cal_db', logged)
     c = out.get('Cal_db');
     if ndims(c) == 3, c = permute(c, [3 2 1]); end      % 1 x antennas x samples: a row per sample
     if ~isempty(c), cal_db = reshape(c(1, 1:na), 1, na); end
-catch
+else
+    warn_once('absent', 'Cal_db', 'no Cal_db output: the receivers read without a calibration error (0 dB)');
 end
 gcal = reshape(10.^(cal_db / 20), 1, na);
 iqa = iqa .* gcal;                                       % the levels as the receiver reports them
@@ -90,11 +95,12 @@ du = nan(na, nf); ed = nan(na, nf);
 gp = 0; if isfield(p, 'proc_gain_db') && ~isempty(p.proc_gain_db), gp = p.proc_gain_db; end
 ys = [];                                                 % our own received component (rate_reduce)
 if gp > 0
-    try
-        ys = out.get('Thr_sig') * str2double(get_param([out.SimulationMetadata.ModelInfo.ModelName '/Level'], 'Gain'));
+    mdl = out.SimulationMetadata.ModelInfo.ModelName;
+    if ~ismember('Thr_sig', logged)
+        warn_once('absent', 'Thr_sig', 'no Thr_sig output: the chip-rate field from the decided waveform');
+    elseif bdIsLoaded(mdl)                               % a stored out without its model: the decided waveform
+        ys = out.get('Thr_sig') * str2double(get_param([mdl '/Level'], 'Gain'));
         ys = ys(:, :, 1:nf) .* gcal;
-    catch
-        ys = [];
     end
 end
 for a = 1:na
@@ -123,22 +129,28 @@ F.iq = arrayfun(@(f) iqa(:, ref(f), f), 1:nf, 'UniformOutput', false);
 F.rssi = rs(k); F.sinr = sn(k); F.env_corr = ec(k); F.iot = io(k);
 F.sinr_gap = F.sinr - min(sn, [], 1);
 F.duty = du(k); F.edges = ed(k);
-F.act = ones(1, nf);
-try
-    a = squeeze(out.get('Thr_act')); F.act = reshape(a(1:min(nf, numel(a))), 1, []);
-    if numel(F.act) < nf, F.act(end+1:nf) = F.act(end); end
-catch
+if ismember('Thr_act', logged)
+    a = squeeze(out.get('Thr_act'));
+    F.act = pad_last(reshape(a(1:min(nf, numel(a))), 1, []), nf, 'Thr_act');
+else
+    F.act = ones(1, nf);
+    warn_once('absent', 'Thr_act', 'no Thr_act output: the threat counts as on the air in every frame');
 end
 F.act_comp = [F.act; nan(2, nf)]; F.lev_db = nan(3, nf);
 ion = [];
-try
+if ismember('Thr_comp', logged)
     c = out.get('Thr_comp');
     nc = size(c, 2); if ndims(c) == 3, nc = numel(c) / size(c, 3); end   % 6, then the idle on-shares
+    if nc < 6 || mod(nc - 6, 3) ~= 0
+        error('extract_closed_loop_frames:thr_comp', ['extract_closed_loop_frames: Thr_comp holds %g values per sample, ' ...
+            'not 6 and 3 per idle bin'], nc);
+    end
     if ndims(c) == 3, c = reshape(c, nc, []); else, c = reshape(c, [], nc).'; end
-    c = c(:, [1:min(nf, size(c, 2)), size(c, 2) * ones(1, nf - size(c, 2))]);
+    c = pad_last(c(:, 1:min(nf, size(c, 2))), nf, 'Thr_comp');
     F.act_comp = c(1:3, :); F.lev_db = c(4:6, :);
     if nc > 6, ion = permute(reshape(c(7:end, :), [], 3, nf), [2 1 3]); end
-catch
+else
+    warn_once('absent', 'Thr_comp', 'no Thr_comp output: no per-component activity, levels or idle on-shares');
 end
 F.q_iot = 10*log10(mean(pq, 1) / nv);
 F.q_react = 10*log10(pe(k) ./ pq(k));
@@ -161,6 +173,26 @@ if isempty(ctx), return; end
 [R, A] = idle_rssi(p, ctx, ion, 1:nf);
 S = idle_summary(R, p)';
 R = single(R); ion = single(ion);
+end
+
+function x = pad_last(x, nf, name)
+% x (rows x samples) to nf samples, the last sample repeated; more than one missing warns.
+k = size(x, 2);
+if k >= nf, return; end
+if nf - k > 1
+    warn_once('pad', name, sprintf('%s holds %d samples for %d frames: the last one repeated', name, k, nf));
+end
+x(:, k+1:nf) = repmat(x(:, k), 1, nf - k);
+end
+
+function warn_once(kind, name, msg)
+% A warning the first time this session meets an absent or short output.
+persistent seen
+if isempty(seen), seen = {}; end
+key = [kind ':' name];
+if any(strcmp(seen, key)), return; end
+seen{end+1} = key;
+warning(['extract_closed_loop_frames:' kind], '%s', msg);
 end
 
 %% ===================== Symbol-level estimates =====================
