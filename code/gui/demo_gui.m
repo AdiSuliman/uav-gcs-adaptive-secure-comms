@@ -133,7 +133,7 @@ elseif isfield(env.PPdep, 'maha_thr') && ~isempty(env.PPdep.maha_thr)
 end
 env.unk_retain = min(99, max(80, round(env.unk_retain)));
 env.sev = buildSeverityTable();
-env.surv = loadSurvReference();
+[env.surv, survNote] = loadSurvReference();
 env.ber_floor = 0.5 / p0.frame_length;      % "zero errors in a frame" plotting floor
 
 fprintf('Warming up CNN, DQN, and spectrogram()...\n');
@@ -243,7 +243,7 @@ if isempty(env.core)
     appLog(fig, 'NOTE: data/core_cnn_model.mat not found - the three-state view is off.');
 end
 if isempty(env.surv)
-    appLog(fig, 'NOTE: data/survivability_boundary.mat not found - survivability verdicts disabled.');
+    appLog(fig, ['NOTE: data/survivability_boundary.mat ' survNote ' - survivability verdicts disabled.']);
 end
 
 end
@@ -926,18 +926,23 @@ function sev = buildSeverityTable()
     sev.none = struct('param', '', 'levels', []);
 end
 
-function surv = loadSurvReference()
-    surv = [];
+function [surv, note] = loadSurvReference()
+    % The survivability map's reference; note says why there is none ('' when loaded).
+    surv = []; note = 'not found';
     f = 'data/survivability_boundary.mat';
-    if isfile(f)
-        try
-            L = load(f);
-            if isfield(L,'grid_data_A') && isfield(L,'grid_data_B') && isfield(L,'ber_clean')
-                surv = L;
-            end
-        catch
-            surv = [];
-        end
+    if ~isfile(f), return; end
+    try
+        L = load(f);
+    catch e
+        note = sprintf('could not be read (%s)', e.message);
+        return
+    end
+    need = {'grid_data_A', 'grid_data_B', 'ber_clean'};
+    miss = need(~isfield(L, need));
+    if isempty(miss)
+        surv = L; note = '';
+    else
+        note = sprintf('lacks %s', strjoin(miss, ', '));
     end
 end
 
