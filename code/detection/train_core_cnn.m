@@ -488,14 +488,5 @@ end
 
 function h = cc_sha(f)
 % SHA-256 of a file, as sha256sum prints it.
-md = java.security.MessageDigest.getInstance('SHA-256');
-fid = fopen(f, 'r');
-assert(fid > 0, 'train_core_cnn:sha', 'cannot read %s', f);
-b = fread(fid, 2^24, '*uint8');
-while ~isempty(b)
-    md.update(b);
-    b = fread(fid, 2^24, '*uint8');
-end
-fclose(fid);
-h = lower(reshape(dec2hex(typecast(md.digest(), 'uint8'), 2)', 1, []));
+h = file_sha256(f, 'train_core_cnn:sha');
 end

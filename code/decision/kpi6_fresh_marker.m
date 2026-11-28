@@ -16,7 +16,7 @@ function out = kpi6_fresh_marker(cmd, f, varargin)
 out = [];
 switch cmd
     case 'sha'
-        out = file_sha(f);
+        out = file_sha256(f, 'kpi6_fresh_marker:read');
     case 'check'
         sha = varargin{1};
         if ~isfile(f), out = 'new'; return; end
@@ -96,17 +96,4 @@ g = sprintf('git --no-optional-locks -C "%s" ', root);
 o = strsplit(strtrim(o)); cm = 'unknown'; tr = 'unknown';
 if st == 0 && numel(o) == 2, cm = o{1}; tr = o{2}; end
 if st == 0 && (sd ~= 0 || ~isempty(strtrim(d))), cm = [cm ' + local changes in code or profile.json']; end
-end
-
-function h = file_sha(f)
-md = java.security.MessageDigest.getInstance('SHA-256');
-fid = fopen(f, 'r');
-assert(fid > 0, 'kpi6_fresh_marker:read', 'cannot read %s', f);
-c = onCleanup(@() fclose(fid));
-while true
-    b = fread(fid, 2^25, '*uint8');
-    if isempty(b), break; end
-    md.update(b);
-end
-h = lower(reshape(dec2hex(typecast(md.digest(), 'uint8'), 2)', 1, []));
 end

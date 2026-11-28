@@ -21,14 +21,6 @@ end
 if ~isequal(cellstr(string(L.groups(:)')), {'none', 'tone_jamming', 'jamming'})
     why = sprintf('%s does not hold the states clean, narrowband, wideband in order', f); return
 end
-h = file_sha(f);
+h = file_sha256(f);
 M = struct('net', L.net, 'N', double(L.N), 'sha256', h, 'id', sprintf('core3 %s N%d', h, double(L.N)));
-end
-
-function h = file_sha(f)
-md = java.security.MessageDigest.getInstance('SHA-256');
-fid = fopen(f, 'r');
-b = fread(fid, Inf, '*uint8'); fclose(fid);
-if ~isempty(b), md.update(b); end
-h = lower(reshape(dec2hex(typecast(md.digest(), 'uint8'), 2)', 1, []));
 end

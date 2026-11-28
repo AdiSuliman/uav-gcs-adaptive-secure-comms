@@ -269,7 +269,15 @@ for f = {'plr_threshold', 'read_recoverable', 'recoverable_mask', 'get_set', 'po
 end
 g = 'code/decision/core_bw_rules.m';
 [~, theirs] = system(sprintf('git -C "%s" show %s:%s', root, ref, g));
-verifyEqual(tc, strrep(fileread(fullfile(root, g)), sprintf('\r'), ''), strrep(theirs, sprintf('\r'), ''), g);
+theirs = strrep(theirs, sprintf('\r'), '');
+% its file hash calls the shared file_sha256.m with its own error id; every other byte is the commit's
+sha_old = strjoin({'function h = file_sha(f)', 'md = java.security.MessageDigest.getInstance(''SHA-256'');', ...
+    'fid = fopen(f, ''r'');', 'assert(fid > 0, ''core_bw_rules:sha'', ''cannot read %s'', f);', ...
+    'b = fread(fid, Inf, ''*uint8''); fclose(fid);', 'if ~isempty(b), md.update(b); end', ...
+    'h = lower(reshape(dec2hex(typecast(md.digest(), ''uint8''), 2)'', 1, []));', 'end'}, newline);
+sha_new = strjoin({'function h = file_sha(f)', 'h = file_sha256(f, ''core_bw_rules:sha'');', 'end'}, newline);
+verifyNumElements(tc, strfind(theirs, sha_old), 1, [g ': the file hash']);
+verifyEqual(tc, strrep(fileread(fullfile(root, g)), sprintf('\r'), ''), strrep(theirs, sha_old, sha_new), g);
 end
 
 function test_core_bw_mark_and_reading(tc)

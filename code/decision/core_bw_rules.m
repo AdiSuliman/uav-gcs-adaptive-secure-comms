@@ -310,10 +310,5 @@ if c, s = a; else, s = b; end
 end
 
 function h = file_sha(f)
-md = java.security.MessageDigest.getInstance('SHA-256');
-fid = fopen(f, 'r');
-assert(fid > 0, 'core_bw_rules:sha', 'cannot read %s', f);
-b = fread(fid, Inf, '*uint8'); fclose(fid);
-if ~isempty(b), md.update(b); end
-h = lower(reshape(dec2hex(typecast(md.digest(), 'uint8'), 2)', 1, []));
+h = file_sha256(f, 'core_bw_rules:sha');
 end

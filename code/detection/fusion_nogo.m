@@ -15,7 +15,7 @@ f = 'data/fusion_nogo.mat'; fk = 'data/fusion.mat';
 switch action
     case 'write'
         assert(isfile(fk), 'fusion_nogo:kept', '%s not found: there is no kept fusion to record', fk);
-        h = file_sha256(fk);
+        h = file_sha256(fk, 'fusion_nogo:read');
         assert(ismember(why, {'rule', 'base'}), 'fusion_nogo:why', 'unknown reason %s', why);
         txt = struct('rule', 'the measured design fails fusion_adopt(''branch'') on this profile''s enlarged fit set', ...
             'base', 'the kept fusion is not the rule''s base (N, lambda, latch, no further columns): no valid comparison');
@@ -29,7 +29,7 @@ switch action
         if ~isfile(f) || ~isfile(fk), return; end
         L = load(f, 'nogo');
         if ~isfield(L, 'nogo') || ~all(isfield(L.nogo, {'pick', 'kept_sha256'})), return; end
-        ok = isequal(L.nogo.pick, fusion_pick()) && strcmp(L.nogo.kept_sha256, file_sha256(fk));
+        ok = isequal(L.nogo.pick, fusion_pick()) && strcmp(L.nogo.kept_sha256, file_sha256(fk, 'fusion_nogo:read'));
     case 'clear'
         ok = isfile(f);
         if ok
@@ -40,18 +40,4 @@ switch action
     otherwise
         error('fusion_nogo:action', 'unknown action %s', action);
 end
-end
-
-function h = file_sha256(f)
-% SHA-256 of a file's bytes, as sha256sum prints it.
-md = java.security.MessageDigest.getInstance('SHA-256');
-fid = fopen(f, 'r');
-assert(fid > 0, 'fusion_nogo:read', 'cannot read %s', f);
-b = fread(fid, 2^24, '*uint8');
-while ~isempty(b)
-    md.update(b);
-    b = fread(fid, 2^24, '*uint8');
-end
-fclose(fid);
-h = lower(reshape(dec2hex(typecast(md.digest(), 'uint8'), 2)', 1, []));
 end

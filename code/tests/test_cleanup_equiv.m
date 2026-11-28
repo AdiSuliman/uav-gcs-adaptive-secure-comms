@@ -50,6 +50,38 @@ end
 verifyEqual(tc, cp_upper(0, 0), 1); verifyTrue(tc, isnan(cp_upper(0, 0, true)));
 end
 
+%% ---------- file_sha256 ----------
+function test_file_sha256_digests_and_ids(tc)
+% Row 8: the digest of the five copies (core3_model, core_bw_rules, kpi6_fresh_marker, fusion_nogo,
+% train_core_cnn) on an empty file, a 1-byte file, a CRLF text and a 100 MB file, and the error each
+% raises on a file it cannot open (its own id; core3_model's copy has none and fails in fread).
+C = {'code/decision/core3_model.m', 'file_sha', ''; 'code/decision/core_bw_rules.m', 'file_sha', 'core_bw_rules:sha'; ...
+    'code/decision/kpi6_fresh_marker.m', 'file_sha', 'kpi6_fresh_marker:read'; ...
+    'code/detection/fusion_nogo.m', 'file_sha256', 'fusion_nogo:read'; 'code/detection/train_core_cnn.m', 'cc_sha', 'train_core_cnn:sha'};
+d = fullfile(tc.TestData.tmp, 'sha_files'); mkdir(d);
+f = {fullfile(d, 'empty.bin'), fullfile(d, 'one.bin'), fullfile(d, 'crlf.txt'), fullfile(d, 'big.bin')};
+put(f{1}, uint8([])); put(f{2}, uint8('a'));
+put(f{3}, uint8(sprintf('line one\r\nline two\r\n\r\nend')));
+rs = RandStream('mt19937ar', 'Seed', 1);
+put(f{4}, uint8(randi(rs, [0 255], 100 * 2^20, 1)));
+verifyEqual(tc, file_sha256(f{1}), 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855');
+verifyEqual(tc, file_sha256(f{2}), 'ca978112ca1bbdcafac231b39a23dc4da786eff8147c4e72b9807785afee48bb');
+miss = fullfile(d, 'none.bin');
+for q = 1:size(C, 1)
+    old = old_fn(tc, C{q, 1}, C(q, 2), sprintf('sha%d', q));
+    for k = 1:numel(f)
+        if isempty(C{q, 3}), h = file_sha256(f{k}); else, h = file_sha256(f{k}, C{q, 3}); end
+        verifyEqual(tc, h, old(f{k}), sprintf('%s: %s', C{q, 1}, f{k}));
+    end
+    if isempty(C{q, 3}), en = outcome(@() file_sha256(miss)); else, en = outcome(@() file_sha256(miss, C{q, 3})); end
+    eo = outcome(@() old(miss));
+    verifyFalse(tc, eo{1}); verifyEqual(tc, en, eo, C{q, 1});
+end
+verifyEqual(tc, core_bw_rules('sha', f{3}), file_sha256(f{3}));
+verifyEqual(tc, kpi6_fresh_marker('sha', f{3}), file_sha256(f{3}));
+delete(f{4});
+end
+
 %% ---------- helpers ----------
 function ternary_vs(tc, rels, name)
 % ternary equals the local copy name of each file on logical, numeric, char, cell, struct and
@@ -76,6 +108,10 @@ try
 catch e
     o = {false, e.identifier};
 end
+end
+
+function put(f, b)
+fid = fopen(f, 'w'); fwrite(fid, b, 'uint8'); fclose(fid);
 end
 
 function f = old_fn(tc, rel, names, tag)
