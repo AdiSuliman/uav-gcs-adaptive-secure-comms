@@ -625,10 +625,6 @@ function t = n_geo(CV)
 if isempty(CV), t = '0'; else, t = sprintf('%d', CV.n_geom); end
 end
 
-function out = ternary(c, a, b)
-if c, out = a; else, out = b; end
-end
-
 function [DEG, rw] = deg_select(PP, CV, drop_alarm, GF, MON, CS, thr, T, VA, FA, force)
 % The degradation test chosen on validation (docs/deg_fix_protocol.md): the quantile tables
 % from the fit half of the clean validation geometries; per candidate, 'ratio' first, the

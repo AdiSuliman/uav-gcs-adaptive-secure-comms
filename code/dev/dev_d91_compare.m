@@ -41,7 +41,3 @@ fprintf('D91PROOF %s %s (detector %d, features and scores on every frame %d) D91
 if ~ok, error('dev_d91_compare:fail', 'proof %s failed', tag); end
 ok = det_ran;
 end
-
-function s = ternary(c, a, b)
-if c, s = a; else, s = b; end
-end

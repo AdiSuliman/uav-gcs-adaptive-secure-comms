@@ -175,7 +175,3 @@ end
 function t = num_txt(v)
 if isnan(v), t = '-'; else, t = sprintf('%g', v); end
 end
-
-function out = ternary(c, a, b)
-if c, out = a; else, out = b; end
-end

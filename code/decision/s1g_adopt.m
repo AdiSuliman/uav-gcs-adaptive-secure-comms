@@ -47,7 +47,3 @@ else
 end
 A.keep = A.g1 && A.g2;
 end
-
-function out = ternary(c, a, b)
-if c, out = a; else, out = b; end
-end

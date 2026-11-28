@@ -119,7 +119,3 @@ function u = cp_measured(k, n)
 % cp_upper, NaN for a count that was not measured (never within a bound).
 if ~isfinite(k) || ~isfinite(n) || n < 1, u = NaN; else, u = cp_upper(k, n); end
 end
-
-function out = ternary(c, a, b)
-if c, out = a; else, out = b; end
-end

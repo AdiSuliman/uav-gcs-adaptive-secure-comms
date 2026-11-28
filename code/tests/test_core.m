@@ -12882,6 +12882,11 @@ function test_smoke_suite(tc)
 nested_suite(tc, 'test_smoke', 7);
 end
 
+function test_cleanup_equiv_suite(tc)
+% test_cleanup_equiv.m (the cleanup's shared helpers against the local copies they replace).
+nested_suite(tc, 'test_cleanup_equiv', 1);
+end
+
 function nested_suite(tc, name, floor_n)
 % Runs code/tests/<name>.m inside this suite, so the queue's count of test_core includes it:
 % at least floor_n tests, every one of them ran and passed.

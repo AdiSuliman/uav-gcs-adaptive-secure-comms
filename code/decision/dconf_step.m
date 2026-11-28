@@ -232,7 +232,3 @@ function x = at(v, k)
 x = NaN;
 if any(k), x = v(find(k, 1)); end
 end
-
-function out = ternary(c, a, b)
-if c, out = a; else, out = b; end
-end

@@ -146,7 +146,3 @@ if ~iscellstr(b) || numel(b) ~= 2 || ~all(ismember(b, A))
     error('rule_based_policy:burst', 'rule_based_policy: the noise-burst answer must be two configurations of the 36 other than no_action');
 end
 end
-
-function out = ternary(c, a, b)
-if c, out = a; else, out = b; end
-end

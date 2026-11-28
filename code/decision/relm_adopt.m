@@ -74,7 +74,3 @@ A.lines{end+1} = sprintf(['  (d) false changes on the %d clean validation flight
     ternary(A.d, 'ok, within the margin', 'above the margin'));
 A.adopt = A.a && A.b && A.c && A.d;
 end
-
-function out = ternary(c, a, b)
-if c, out = a; else, out = b; end
-end

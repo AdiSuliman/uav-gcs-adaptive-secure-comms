@@ -1254,7 +1254,3 @@ assert(fid > 0, 'experiment_core_bw:write', 'cannot write %s', f);
 fprintf(fid, '%s\n', lines{:});
 fclose(fid);
 end
-
-function c = ternary(t, a, b)
-if t, c = a; else, c = b; end
-end

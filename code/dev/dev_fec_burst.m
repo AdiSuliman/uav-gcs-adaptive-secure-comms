@@ -257,7 +257,3 @@ end
 function t = pf(x)
 if x, t = 'PASS'; else, t = 'FAIL'; end
 end
-
-function out = ternary(c, a, b)
-if c, out = a; else, out = b; end
-end

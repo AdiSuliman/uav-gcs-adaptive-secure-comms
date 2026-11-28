@@ -84,7 +84,3 @@ end
 function t = verdict(ok)
 if ok, t = 'PASS'; else, t = 'FAIL'; end
 end
-
-function out = ternary(c, a, b)
-if c, out = a; else, out = b; end
-end
