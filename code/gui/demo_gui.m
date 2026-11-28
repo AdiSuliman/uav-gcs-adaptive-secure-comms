@@ -1243,17 +1243,11 @@ function runOneRun(fig, threat, ebno, sevLevel, tSeq)
         [~, FL] = simRun(env, pl, snr_dB, fl);
         vl = reshape(find(~isnan(FL.ber)), 1, []);
         if ~isempty(fl), vl = vl(vl < fl.k); end
-        XL = zeros(env.img_size, env.img_size, 1, numel(vl), 'single'); leadF = zeros(numel(vl), numel(env.feat_mean));
-        for i = 1:numel(vl)
-            XL(:, :, 1, i) = spec_image(FL.iq{vl(i)}, env.fs, thermal_nv(pl));
-            leadF(i, :) = link_features(FL, vl(i), env.temporal_window);
-        end
         leadB = FL.ber(vl); leadG = FL.gain_ant(:, vl)'; leadI = FL.idle(:, vl)';   % the idle time before each frame
         leadM = FL.mmse_pred(vl)';                                                   % the predicted MMSE gain (mmse_predict.m)
         leadC = nan(numel(vl), 0); if isfield(FL, 'bch'), leadC = FL.bch(:, vl)'; end   % the antennas' channel records
-        FnL = ((leadF - env.feat_mean) ./ env.feat_std)';
-        [probsL, mahaL] = detect_scores(env.cnn_net, env.ood, XL, FnL);
-        clear XL FnL FL
+        [leadF, probsL, mahaL] = frameScores(env, FL, vl, pl);
+        clear FL
         updateTimer(fig, tSeq); checkAbort(fig);
     end
 
@@ -1285,13 +1279,7 @@ function runOneRun(fig, threat, ebno, sevLevel, tSeq)
     Pw_db = 20*log10(abs(Sxx) + eps) - 10*log10(thermal_nv(p) * sum(hann(env.win).^2));   % over the thermal floor of a bin
     vf = reshape(find(~isnan(ber_f)), 1, []); vf = vf(vf >= f0); nv = numel(vf);
     if nv == 0, error('demoGui:noFrames', 'no complete frame in the run'); end
-    X = zeros(env.img_size, env.img_size, 1, nv, 'single'); Fr = zeros(nv, numel(env.feat_mean));
-    for i = 1:nv
-        X(:, :, 1, i) = spec_image(iq_frames{vf(i)}, env.fs, thermal_nv(p));
-        Fr(i, :) = link_features(F, vf(i), env.temporal_window);
-    end
-    Fn = ((Fr - env.feat_mean) ./ env.feat_std)';
-    [probsAll, mahaAll] = detect_scores(env.cnn_net, env.ood, X, Fn);
+    [Fr, probsAll, mahaAll, X, Fn] = frameScores(env, F, vf, p);
     PPr = env.PP; PPr.maha_thr = mahaThreshold(env, thr_pct);
     dep = env.dep; kindD = console_policy('kind', dep, dep.esc);     % the deployed policy, as train_dqn.m chose it
     PPd = console_policy('settings', dep, PPr, true);                % a rule fallback: its own monitor, the slider's threshold
@@ -1301,8 +1289,7 @@ function runOneRun(fig, threat, ebno, sevLevel, tSeq)
     optR = console_policy('opt', dep, env.adopt, 'rule', struct());
     coreOpt = console_policy('opt', dep, env.adopt, 'core', console_core('policy_opt'));
     for i = 1:size(leadF, 1)                                    % clean lead-in: reference only
-        obs = struct('probs', probsL(:, i)', 'unknown', mahaL(i) < PPr.maha_thr, 'maha', mahaL(i), 'feat', leadF(i, :), ...
-            'ber', leadB(i), 'gant', leadG(i, :), 'idle', leadI(i, :), 'bch', leadC(i, :), 'mmse_pred', leadM(i));
+        obs = frameObs(probsL(:, i)', mahaL(i), PPr.maha_thr, leadF(i, :), leadB(i), leadG(i, :), leadI(i, :), leadC(i, :), leadM(i));
         [cfgD, memD] = policy_decide(kindD, obs, cfgD, memD, PPd, env.dqn_agent, optD);
         [cfgR, memR] = policy_decide('rule_esc', obs, cfgR, memR, PPr, [], optR);
         [cfgC, memC] = policy_decide('rule_esc', obs, cfgC, memC, PPr, [], coreOpt);
@@ -1316,9 +1303,8 @@ function runOneRun(fig, threat, ebno, sevLevel, tSeq)
         appLog(fig, 'Core-rule false alarm during the clean lead-in.');
     end
     for i = 1:nv
-        obs = struct('probs', probsAll(:, i)', 'unknown', mahaAll(i) < PPr.maha_thr, 'maha', mahaAll(i), 'feat', Fr(i, :), ...
-            'ber', ber_f(vf(i)), 'gant', F.gain_ant(:, vf(i))', 'idle', F.idle(:, vf(i))', 'bch', F.bch(:, vf(i))', ...
-            'mmse_pred', F.mmse_pred(vf(i)));
+        obs = frameObs(probsAll(:, i)', mahaAll(i), PPr.maha_thr, Fr(i, :), ber_f(vf(i)), F.gain_ant(:, vf(i))', ...
+            F.idle(:, vf(i))', F.bch(:, vf(i))', F.mmse_pred(vf(i)));
         t2 = tic;
         [cfgD, memD, dD] = policy_decide(kindD, obs, cfgD, memD, PPd, env.dqn_agent, optD);
         dqn_ms = toc(t2) * 1000;
@@ -1496,9 +1482,27 @@ function runOneRun(fig, threat, ebno, sevLevel, tSeq)
     updateSurvMap(fig);
 end
 
-function [p, sevTxt, fd_hz] = scenarioParams(env, threat, sevLevel, v_kmh)
+function [p, sevTxt] = scenarioParams(env, threat, sevLevel, v_kmh)
     % Link parameters of one scenario, single or combined threat (console_scenario.m).
-    [p, sevTxt, fd_hz] = console_scenario(env.p0, env.sev, threat, sevLevel, v_kmh);
+    [p, sevTxt] = console_scenario(env.p0, env.sev, threat, sevLevel, v_kmh);
+end
+
+function [Fr, probs, maha, X, Fn] = frameScores(env, F, vf, pn)
+    % Detector inputs and scores of the frames vf of the run F: spectrogram images over the thermal
+    % floor of link pn, link features, normalised as in training, detect_scores.m.
+    X = zeros(env.img_size, env.img_size, 1, numel(vf), 'single'); Fr = zeros(numel(vf), numel(env.feat_mean));
+    for i = 1:numel(vf)
+        X(:, :, 1, i) = spec_image(F.iq{vf(i)}, env.fs, thermal_nv(pn));
+        Fr(i, :) = link_features(F, vf(i), env.temporal_window);
+    end
+    Fn = ((Fr - env.feat_mean) ./ env.feat_std)';
+    [probs, maha] = detect_scores(env.cnn_net, env.ood, X, Fn);
+end
+
+function obs = frameObs(probs, maha, thr, feat, ber, gant, idle, bch, mp)
+    % One cycle's observation of policy_decide.m.
+    obs = struct('probs', probs, 'unknown', maha < thr, 'maha', maha, 'feat', feat, 'ber', ber, 'gant', gant, ...
+        'idle', idle, 'bch', bch, 'mmse_pred', mp);
 end
 
 function z = combinerSymbols(out, f, p)
