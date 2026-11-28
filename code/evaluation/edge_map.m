@@ -1688,10 +1688,6 @@ end
 if nm, s = [s ' !']; end
 end
 
-function out = ternary(c, a, b)
-if c, out = a; else, out = b; end
-end
-
 function rgb = verdict_rgb(v)
 % Colour of every verdict: red NOT COMMITTED, amber UNDETERMINED, green COMMITTED, white none.
 col = [0.86 0.27 0.22; 0.98 0.80 0.30; 0.30 0.69 0.31];

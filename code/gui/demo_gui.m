@@ -531,7 +531,7 @@ function ui = buildEpisodeTab(tab, env, c)
         sprintf('healed the link within %d cycles, or the policy keeps no response while', DC.esc), ...
         sprintf('the alarm stays confirmed for %d cycles, try the next-best response not', DC.esc), ...
         'used yet in this incident. Rescues wrong first picks, at the price of extra switching.', ...
-        ternaryStr(env.dep.esc, 'The deployed policy runs with it (default on).', ...
+        ternary(env.dep.esc, 'The deployed policy runs with it (default on).', ...
             'The deployed policy runs WITHOUT it (default off); switching it on shows a variant that is not deployed.')};
     tipConf = {sprintf('Class alarm - trigger discipline: the attack must be seen on %d of the last %d cycles', cf(1), cf(2)), ...
         'before ANY response may fire. One noisy frame never causes a switch -', ...
@@ -582,7 +582,7 @@ function ui = buildEpisodeTab(tab, env, c)
         'BackgroundColor', c.termBg, 'FontColor', c.txt, 'FontName', c.font), 8, 3);
     helpMark(gl, 8, 4, tipPost, c);
 
-    epHystChk = place(uicheckbox(gl, 'Text', ['Escalation (deployed: ' ternaryStr(env.dep.esc, 'on', 'off') ')'], 'Value', env.dep.esc, ...
+    epHystChk = place(uicheckbox(gl, 'Text', ['Escalation (deployed: ' ternary(env.dep.esc, 'on', 'off') ')'], 'Value', env.dep.esc, ...
         'Tooltip', tipHyst, 'FontColor', c.txt, 'FontName', c.font), 9, [1 3]);
     helpMark(gl, 9, 4, tipHyst, c);
     epDwellSpin = place(mkLabel(gl, sprintf('class alarm %d-of-%d', confirmOf(env)), c, 'FontColor', c.mut, ...
@@ -661,7 +661,7 @@ function ui = buildKpiTab(tab, env, c)
         {'How often a response fired on a perfectly healthy link, over 600', 'independent clean flights. Target: statistical bound under 5%.'}, ...
         {'How much better the AI flies the link than the fixed rules, in mean', 'reward per cycle (paired comparison, 95% interval above zero).'}, ...
         {sprintf('Does performance hold from %s to %g km/h. Target: the restored-', ...
-        ternaryTxt(env.speed_range(1) == 0, 'hover', sprintf('%g km/h', env.speed_range(1))), env.speed_range(2)), ...
+        ternary(env.speed_range(1) == 0, 'hover', sprintf('%g km/h', env.speed_range(1))), env.speed_range(2)), ...
         'cycles spread across speeds stays under 10 points.'}};
     kpiVal = gobjects(1, 6); kpiSub = gobjects(1, 6);
     for k = 1:6
@@ -857,7 +857,7 @@ end
 
 function [items, data] = profileMenu(nrx, profile)
     % This checkout's system and every bundle under profiles/ (export_gui_bundle.m).
-    items = {sprintf('%d UAV antennas%s', nrx, ternaryTxt(isempty(profile), ' (this checkout)', ''))}; data = {profile};
+    items = {sprintf('%d UAV antennas%s', nrx, ternary(isempty(profile), ' (this checkout)', ''))}; data = {profile};
     if ~isempty(profile), items{1} = sprintf('%d UAV antennas', nrx); end
     b = dir(fullfile(project_root(), 'profiles', 'rx*'));
     for k = 1:numel(b)
@@ -866,10 +866,6 @@ function [items, data] = profileMenu(nrx, profile)
         end
     end
     if ~isempty(profile), items{end+1} = 'this checkout'; data{end+1} = ''; end
-end
-
-function s = ternaryTxt(c, a, b)
-    if c, s = a; else, s = b; end
 end
 
 function switchProfile(src, current)
@@ -1391,7 +1387,7 @@ function runOneRun(fig, threat, ebno, sevLevel, tSeq)
     drawQ(fig, qv, aidx, ridx);
     agree = strcmp(action_name, rule_action);
     if agree, agTxt = 'AGREE'; else, agTxt = 'DIFFER'; end
-    agC = ternaryStr(strcmp(core_action, action_name), 'AGREES WITH', 'DIFFERS FROM');
+    agC = ternary(strcmp(core_action, action_name), 'AGREES WITH', 'DIFFERS FROM');
     dn = upper(dep.name);
     ui.decLbl.Text = {sprintf('%s -> %s', dn, niceName(action_name)), ...
                       sprintf('RULE -> %s   [%s]', niceName(rule_action), agTxt), ...
@@ -2237,8 +2233,8 @@ function runEpisode(btn, ~)
     end
     nP = numel(policies);
     [p, sevTxt] = scenarioParams(env, threat, sevLevel, v_kmh);
-    escTxt = ternaryStr(esc, 'on', 'off');
-    if esc ~= env.dep.esc, escTxt = sprintf('%s (not the deployed setting: the deployed policy runs with it %s)', escTxt, ternaryStr(env.dep.esc, 'on', 'off')); end
+    escTxt = ternary(esc, 'on', 'off');
+    if esc ~= env.dep.esc, escTxt = sprintf('%s (not the deployed setting: the deployed policy runs with it %s)', escTxt, ternary(env.dep.esc, 'on', 'off')); end
     escNote = '';
     if env.adopt.on && esc ~= env.dep.esc
         escNote = 'the adopted settings are applied to this escalation variant; it was not evaluated separately';
@@ -2282,7 +2278,7 @@ function runEpisode(btn, ~)
         'tw', env.temporal_window, 'frame_dur', env.p0.frame_duration, 'core', env.core);
     ctx = cell(1, nP); Ep = cell(1, nP);
     for i = 1:nP                                               % the core rule is the rule kind on the core action set
-        ctx{i} = base; ctx{i}.policy = [strrep(policies{i}, 'core', 'rule') ternaryStr(esc, '_esc', '')];
+        ctx{i} = base; ctx{i}.policy = [strrep(policies{i}, 'core', 'rule') ternary(esc, '_esc', '')];
         ctx{i}.core_rule = strcmp(policies{i}, 'core');
         if strcmp(policies{i}, 'dqn')                          % the deployed policy: the DQN, or the rule fallback on its own monitor
             ctx{i} = console_policy('ctx', env.dep, esc, ctx{i});
@@ -2336,7 +2332,7 @@ function runEpisode(btn, ~)
         end
         kDone = k;
         epUpdatePlots(H, T, k, env.ber_floor, env.action_names);
-        msg = sprintf('cycle %3d/%d  %s', k, N, ternaryStr(onset, sprintf('(onset + %d)', k - N_PRE), '(clean)'));
+        msg = sprintf('cycle %3d/%d  %s', k, N, ternary(onset, sprintf('(onset + %d)', k - N_PRE), '(clean)'));
         for i = 1:nP
             msg = sprintf('%s\n%s: %s -> %s', msg, polNames(env, policies{i}), niceName(env.class_list{T.det(i, k)}), ...
                 niceName(env.action_names{T.cfg(i, k)}));
@@ -2351,7 +2347,7 @@ function runEpisode(btn, ~)
     %% ---- summary ----
     lines = {sprintf('%s @ %g dB, %s, %.1f km/h | seed %d | %d/%d cycles (%.1f s)', threatLabel(threat), ebno, ...
         sevTxt, v_kmh, seed, kDone, N, toc(tLoop)), sprintf('clean BER %.2e | %s, rule dwell %d / hold %d, escalation %s', ...
-        bc, confirmText(env), env.DC.dwell, env.DC.hold, ternaryStr(esc, 'on', 'off'))};
+        bc, confirmText(env), env.DC.dwell, env.DC.hold, ternary(esc, 'on', 'off'))};
     rows = {};
     truthName = [repmat({'none'}, 1, N_PRE), repmat({threat}, 1, N_POST)];
     for i = 1:nP
@@ -2703,10 +2699,6 @@ function s = cycTxt(x)
     if isnan(x), s = '-'; else, s = sprintf('%d', x); end
 end
 
-function s = ternaryStr(cond, a, b)
-    if cond, s = a; else, s = b; end
-end
-
 %% =====================================================================
 %% ===========================  KPI TAB LOADER  =========================
 %% =====================================================================
@@ -2905,7 +2897,7 @@ function ok = plotSpeed(ax, P, metrics, c)
         b = P.KP.speed_bins; mid = (b(1:end-1) + b(2:end)) / 2;
         pv = P.KP.per_speed(:, strcmp(P.KP.show, P.POL{P.iDQN}));
         h(end+1) = plot(ax, mid, pv, '-s', 'LineWidth', 1.8, 'Color', c.amber, 'MarkerFaceColor', c.amber);
-        nm{end+1} = [ternaryStr(strcmp(P.POL{P.iDQN}, 'rule_sel'), 'Deployed rule', 'DQN') ' recovered episodes (%)'];
+        nm{end+1} = [ternary(strcmp(P.POL{P.iDQN}, 'rule_sel'), 'Deployed rule', 'DQN') ' recovered episodes (%)'];
     end
     if haveOff
         sb = metrics.speed_breakdown; mid = ([sb.speed_lo_kmh] + [sb.speed_hi_kmh]) / 2;

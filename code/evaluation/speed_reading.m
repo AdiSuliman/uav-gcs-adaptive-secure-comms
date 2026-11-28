@@ -123,7 +123,3 @@ L{3} = sprintf(['  conservative upper bound on the spread (Hall & Miller 2010, j
     'a ~= b of [(m*_a - m*_b) - (m_a - m_b)], m the band means and m* their replicates (seed %d)'], 100 * S.point, 100 * S.q, ...
     100 * S.U, S.B, S.seed(1));
 end
-
-function out = ternary(c, a, b)
-if c, out = a; else, out = b; end
-end

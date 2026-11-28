@@ -124,7 +124,3 @@ end
 function v = getf(s, f, d)
 if isfield(s, f), v = s.(f); else, v = d; end
 end
-
-function out = ternary(c, a, b)
-if c, out = a; else, out = b; end
-end

@@ -376,7 +376,3 @@ end
 function s = bps_txt(x)
 if ~isfinite(x), s = 'n/a'; elseif abs(x) >= 1e3, s = sprintf('%.2f kb/s', x / 1e3); else, s = sprintf('%.0f b/s', x); end
 end
-
-function out = ternary(c, a, b)
-if c, out = a; else, out = b; end
-end

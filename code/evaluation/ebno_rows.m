@@ -40,7 +40,3 @@ for k = 1:numel(ebno)
         'UniformOutput', false), ', '))); %#ok<AGROW>
 end
 end
-
-function out = ternary(c, a, b)
-if c, out = a; else, out = b; end
-end

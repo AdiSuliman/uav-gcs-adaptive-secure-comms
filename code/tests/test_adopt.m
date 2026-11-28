@@ -128,9 +128,11 @@ for f = {'decision/rule_based_policy.m', 'decision/rule_fix.m', 'decision/policy
         'decision/rollout_policy.m'}
     verifyTrue(tc, same_rev(tc, tc.TestData.base, tc.TestData.hop_rev, ['code/' f{1}]), f{1});   % the hop reading's test read holds the rule fix's layer
 end
+CUT = struct('lect_kpis', {{'', 'function out = ternary(c, a, b)', 'if c, out = a; else, out = b; end', 'end'}});   % code/ternary.m
 for f = {'evaluation/measure_all_kpis.m', 'evaluation/build_kpi_dashboard.m', 'evaluation/export_report_numbers.m', ...
         'evaluation/lect_kpi_table.m', 'evaluation/result_status.m', 'evaluation/lect_kpis.m'}
-    verifyTrue(tc, same_as_rev(tc, tc.TestData.tree_rev, ['code/' f{1}]), f{1});
+    [~, nm] = fileparts(f{1}); cut = {}; if isfield(CUT, nm), cut = CUT.(nm); end
+    verifyTrue(tc, same_as_rev(tc, tc.TestData.tree_rev, ['code/' f{1}], cut), f{1});
 end
 moved = moved || ~same_as_rev(tc, tc.TestData.tree_rev, 'code/gui/export_gui_bundle.m');
 if moved, assumeFail(tc, 'as-run pin of the adopt-p3 reading (tag in B5); on the merged line the off-path equality of these files is carried by test_rule_fix, test_weak19, test_w19_rulerows and the dqn_fix/lb tests; export_gui_bundle.m moved by the gui-core commits 6edce77..d9c786e, carried by test_gui'); end
@@ -695,9 +697,16 @@ end
 added = new(~kept);
 end
 
-function tf = same_as_rev(tc, rev, rel)
-% This checkout's rel is, line ends aside, the file commit rev holds.
-tf = isequal(rev_lines(tc, rev, rel), regexp(strrep(fileread(fullfile(tc.TestData.root, rel)), char(13), ''), '\n', 'split'));
+function tf = same_as_rev(tc, rev, rel, cut)
+% This checkout's rel is, line ends aside, the file commit rev holds; cut: consecutive lines of rev's
+% file, there once, left out of it.
+old = rev_lines(tc, rev, rel);
+if nargin > 3 && ~isempty(cut)
+    i = find(arrayfun(@(k) isequal(old(k:k + numel(cut) - 1), cut), 1:numel(old) - numel(cut) + 1));
+    assertNumElements(tc, i, 1, [rel ': the cut lines']);
+    old(i:i + numel(cut) - 1) = [];
+end
+tf = isequal(old, regexp(strrep(fileread(fullfile(tc.TestData.root, rel)), char(13), ''), '\n', 'split'));
 end
 
 function tf = same_rev(tc, r1, r2, rel)

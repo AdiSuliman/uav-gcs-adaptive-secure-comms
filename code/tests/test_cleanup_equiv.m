@@ -179,6 +179,17 @@ for q = 1:numel(F)
 end
 end
 
+%% ---------- evaluation and console ----------
+function test_ternary_evaluation_gui(tc)
+% E1: the evaluation copies and demo_gui's ternaryTxt and ternaryStr, whose calls are now ternary
+% (measure_all_kpis.m keeps its copy until B3w).
+ternary_vs(tc, {'code/evaluation/ebno_rows.m', 'code/evaluation/edge_map.m', 'code/evaluation/lect_kpis.m', ...
+    'code/evaluation/speed_reading.m', 'code/evaluation/weak_points.m'}, 'ternary');
+ternary_vs(tc, {'code/gui/demo_gui.m'}, 'ternaryTxt');
+ternary_vs(tc, {'code/gui/demo_gui.m'}, 'ternaryStr');
+verifyEmpty(tc, regexp(src_of('demo_gui'), 'ternary(Txt|Str)', 'once'));
+end
+
 %% ---------- helpers ----------
 function ternary_vs(tc, rels, name)
 % ternary equals the local copy name of each file on logical, numeric, char, cell, struct and
@@ -187,7 +198,7 @@ C = {true, false, 1, 0, [1 1], [1 0], [], logical([]), zeros(0, 3), 'abc', '', {
     struct([]), NaN, int8(2), single(0)};
 V = {'x', '', 3, [], {1, 'b'}, {}, struct('q', 2), struct([]), 1:3, true};
 for r = 1:numel(rels)
-    old = old_fn(tc, rels{r}, {name}, sprintf('ter%d', r));
+    old = old_fn(tc, rels{r}, {name}, sprintf('%s_%d', name, r));
     for i = 1:numel(C)
         for j = 1:numel(V)
             b = V{mod(j, numel(V)) + 1};
