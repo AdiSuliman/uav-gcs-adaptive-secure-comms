@@ -186,15 +186,8 @@ NWP = N_WORKERS; pl = [];
 if exist('SMOKE', 'var') && SMOKE
     NWP = 0;
 else
-    turn = []; parallel_turn('take'); turn = onCleanup(@() parallel_turn('give'));   % one heavy parallel stage at a time on this computer
+    turn = []; turn = pool_open(N_WORKERS);   % one heavy parallel stage at a time on this computer
     pl = gcp('nocreate');
-    if isempty(pl) || pl.NumWorkers ~= N_WORKERS
-        delete(pl); pl = parpool('Processes', N_WORKERS);
-    end
-    repo = pwd;
-    spmd
-        pool_worker_init(repo);
-    end
 end
 fld = arrayfun(@(ce) C.sev.(ce.threat).field, cells(2:end), 'UniformOutput', false);
 fld = [{''}, fld];                                      % the level field of every cell (none for the clean link)

@@ -81,16 +81,8 @@ NWP = N_WORKERS; pl = [];
 if exist('SMOKE', 'var') && SMOKE
     NWP = 0;                                            % reduced chain check: on this process, no parallel turn
 else
-    turn = []; parallel_turn('take'); turn = onCleanup(@() parallel_turn('give'));   % one heavy parallel stage at a time on this computer
+    turn = []; turn = pool_open(N_WORKERS, true);   % one heavy parallel stage at a time; rehash: a pool kept from an earlier stage finds the added files too
     pl = gcp('nocreate');
-    if isempty(pl) || pl.NumWorkers ~= N_WORKERS
-        delete(pl); pl = parpool('Processes', N_WORKERS);
-    end
-    repo = pwd;
-    spmd
-        pool_worker_init(repo);
-        rehash;                                         % a pool kept from an earlier stage finds the added files too
-    end
 end
 t0 = tic;
 

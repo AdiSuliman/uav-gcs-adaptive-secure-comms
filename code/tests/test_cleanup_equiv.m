@@ -213,6 +213,25 @@ end
 verifyEqual(tc, nt(fullfile(tc.TestData.tmp, 'none.txt')), -inf);
 end
 
+%% ---------- pool_open ----------
+function test_pool_open_turn_held(tc)
+% E11: pool_open refuses a call that drops its turn (no turn taken, no pool), and each of the seven
+% pool stages holds the turn it returns in its own variable turn, cleared first, with the smoke's
+% NWP = 0 or the pool left empty as before.
+verifyError(tc, @() pool_open(1), 'pool_open:nargout');
+C = {'build_check_pools', 1; 'build_clean_test_pools', 1; 'build_policy_pools', 1; 'experiment_core_bw', 2; ...
+    'experiment_survivability_options', 1; 'map_survivability_boundary', 1};
+for k = 1:size(C, 1)
+    s = strrep(fileread(which(C{k, 1})), char(13), '');
+    verifyNumElements(tc, regexp(s, '\n    turn = \[\]; turn = pool_open\([^\n]*\n    pl = gcp\(''nocreate''\);\nend\n'), C{k, 2}, C{k, 1});
+    verifyNumElements(tc, strfind(s, 'pool_open('), C{k, 2}, C{k, 1});
+    verifyEmpty(tc, strfind(s, 'parallel_turn('), C{k, 1});
+end
+for f = {'build_check_pools', 'build_clean_test_pools', 'build_policy_pools', 'experiment_survivability_options'}
+    verifyNotEmpty(tc, strfind(fileread(which(f{1})), 'NWP = 0;'), f{1});
+end
+end
+
 %% ---------- helpers ----------
 function ternary_vs(tc, rels, name)
 % ternary equals the local copy name of each file on logical, numeric, char, cell, struct and

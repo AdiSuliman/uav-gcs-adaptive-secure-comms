@@ -176,13 +176,8 @@ w = arrayfun(@(j) pool_cost(P{j}, jobs(j).threat, jobs(j).actions, geoj(j), X.op
 todo = todo(pool_schedule(w));
 pl = [];
 if ~X.smoke
-    turn = []; parallel_turn('take'); turn = onCleanup(@() parallel_turn('give')); %#ok<NASGU>
+    turn = []; turn = pool_open(X.N_WORKERS); %#ok<NASGU>
     pl = gcp('nocreate');
-    if isempty(pl) || pl.NumWorkers ~= X.N_WORKERS, delete(pl); pl = parpool('Processes', X.N_WORKERS); end
-    repo = pwd;
-    spmd
-        pool_worker_init(repo);
-    end
 end
 fprintf('%d jobs (%d cells + the clean link, %d residual layers) x %d Eb/N0; %d kept from an earlier start (%s)\n', ...
     nJ, nC, nJ - nC - 1, nS, nJ - numel(todo), CKD);
@@ -327,13 +322,8 @@ CKD = fullfile(pwd, X.D, 'dset_cells');
 todo = pool_checkpoint('todo', CKD, keys);
 pl = [];
 if ~X.smoke
-    turn = []; parallel_turn('take'); turn = onCleanup(@() parallel_turn('give')); %#ok<NASGU>
+    turn = []; turn = pool_open(X.N_WORKERS); %#ok<NASGU>
     pl = gcp('nocreate');
-    if isempty(pl) || pl.NumWorkers ~= X.N_WORKERS, delete(pl); pl = parpool('Processes', X.N_WORKERS); end
-    repo = pwd;
-    spmd
-        pool_worker_init(repo);
-    end
 end
 S = struct('jobs', jobs, 'P', {P}, 'geo', {G}, 'opt', X.opt, 'EBNO', EBNO, 'CKD', CKD, 'keys', {keys}, ...
     'fs', p0.symbol_rate * p0.sps);

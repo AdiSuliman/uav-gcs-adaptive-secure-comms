@@ -108,16 +108,8 @@ t0 = tic;
 rehash;                                                 % function files added while this MATLAB runs (pool_lpt_kept.m)
 pl = [];                                                % reduced chain check (SMOKE): on this process, no parallel turn
 if ~(exist('SMOKE', 'var') && SMOKE)
-    turn = []; parallel_turn('take'); turn = onCleanup(@() parallel_turn('give'));   % one heavy parallel stage at a time on this computer
+    turn = []; turn = pool_open(N_WORKERS, true);   % one heavy parallel stage at a time; rehash: a pool kept from an earlier stage finds the added files too
     pl = gcp('nocreate');
-    if isempty(pl) || pl.NumWorkers ~= N_WORKERS
-        delete(pl); pl = parpool('Processes', N_WORKERS);
-    end
-    repo = pwd;
-    spmd
-        pool_worker_init(repo);
-        rehash;                                         % a pool kept from an earlier stage finds the added files too
-    end
 end
 
 %% ========== 1. Clean-link baseline per Eb/N0 ==========

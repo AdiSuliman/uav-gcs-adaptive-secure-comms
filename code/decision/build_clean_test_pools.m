@@ -91,15 +91,8 @@ NWP = N_WORKERS; pl = [];
 if exist('SMOKE', 'var') && SMOKE
     NWP = 0;                                            % reduced chain check: on this process, no parallel turn
 else
-    turn = []; parallel_turn('take'); turn = onCleanup(@() parallel_turn('give'));   % one heavy parallel stage at a time on this computer
+    turn = []; turn = pool_open(N_WORKERS);   % one heavy parallel stage at a time on this computer
     pl = gcp('nocreate');
-    if isempty(pl) || pl.NumWorkers ~= N_WORKERS
-        delete(pl); pl = parpool('Processes', N_WORKERS);
-    end
-    repo = pwd;
-    spmd
-        pool_worker_init(repo);
-    end
 end
 CKD = fullfile(pwd, 'data', sprintf('c1c_%s_chunks', CLEAN_SET));   % finished chunks (pool_checkpoint.m; the workers work elsewhere)
 keys = arrayfun(@(j) pool_checkpoint('key', {TAG, DET_ID, runs, EBNO, ACTIONS, geo(j, :), opt, p0}), 1:nJ, ...
