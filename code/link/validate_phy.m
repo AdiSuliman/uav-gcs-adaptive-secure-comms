@@ -732,7 +732,3 @@ end
 function s = passfail(ok)
 if ok, s = 'PASS'; else, s = 'FAIL'; end
 end
-
-function out = ternary(c, a, b)
-if c, out = a; else, out = b; end
-end

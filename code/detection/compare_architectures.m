@@ -273,7 +273,3 @@ for c = 1:nC
     f1(c) = 2 * tp / max(2 * tp + fp + fn, 1);
 end
 end
-
-function out = ternary(c, a, b)
-if c, out = a; else, out = b; end
-end

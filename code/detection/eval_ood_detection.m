@@ -307,7 +307,3 @@ end
 function s = num_txt(v)
 if isnan(v), s = 'n/a'; else, s = sprintf('%g', round(v)); end
 end
-
-function out = ternary(c, a, b)
-if c, out = a; else, out = b; end
-end

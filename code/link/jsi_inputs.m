@@ -40,7 +40,3 @@ for f = 1:nf
 end
 J = struct('num', num(:), 'res', res(:), 'res_h', resh(:));
 end
-
-function y = sign0(x)
-y = sign(x); y(y == 0) = 1;
-end

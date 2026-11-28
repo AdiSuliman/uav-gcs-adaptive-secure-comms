@@ -107,12 +107,3 @@ function [loss, grads, state] = model_loss(net, xs, xf, tt, cw)
 loss = -sum(cw .* tt .* log(y + 1e-8), 'all') / size(tt, 2);
 grads = dlgradient(loss, net.Learnables);
 end
-
-function m = macro_f1(y, yh, C)
-f = zeros(1, C);
-for c = 1:C
-    tp = sum(yh == c & y == c); fp = sum(yh == c & y ~= c); fn = sum(yh ~= c & y == c);
-    f(c) = 2 * tp / max(2 * tp + fp + fn, 1);
-end
-m = mean(f);
-end

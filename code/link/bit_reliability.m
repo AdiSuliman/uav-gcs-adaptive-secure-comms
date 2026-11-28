@@ -26,7 +26,3 @@ for f = 1:nf
 end
 r = r(:);
 end
-
-function y = sign0(x)
-y = sign(x); y(y == 0) = 1;
-end

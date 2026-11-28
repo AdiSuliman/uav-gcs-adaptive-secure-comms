@@ -37,7 +37,3 @@ fprintf('  %s\n', strjoin(arrayfun(@(s, x) sprintf('%s +%.2f h of %.1f h', s.sta
 fprintf('  projected increase %.2f h of %.1f h (%.2f%%; at most 2%%) -> %s\n', sum(inc), tot, R.share_pct, ...
     ternary(R.ok, 'within', 'over: the pick alone deploys'));
 end
-
-function s = ternary(c, a, b)
-if c, s = a; else, s = b; end
-end

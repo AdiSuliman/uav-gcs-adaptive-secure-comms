@@ -187,10 +187,6 @@ for f = 1:nf
 end
 end
 
-function y = sign0(x)
-y = sign(x); y(y == 0) = 1;
-end
-
 function [mmse_gain, align] = spatial_metrics(Hq, Rq, nf)
 % Hq: antennas x blocks x frames channel estimates, Rq: antennas x antennas x
 % frames interference + noise covariance, both from the receiver's estimator.

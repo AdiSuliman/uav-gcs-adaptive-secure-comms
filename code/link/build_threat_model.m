@@ -2694,7 +2694,3 @@ for i = 1:numel(f)
 end
 p.ant_spacing_wl = p.ant_aperture_m / (3e8 / p.carrier_freq) / max(p.n_rx - 1, 1);   % same aperture for 2 or 3 antennas
 end
-
-function out = ternary(c, a, b)
-if c, out = a; else, out = b; end
-end

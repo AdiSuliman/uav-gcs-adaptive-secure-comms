@@ -742,10 +742,6 @@ s = '        -';
 if ~isempty(ok), s = sprintf('%5.1f%% (%d/%d)', 100 * mean(ok), numel(ok), numel(unique(run))); end
 end
 
-function out = ternary(c, a, b)
-if c, out = a; else, out = b; end
-end
-
 function yes = fresh3_recorded(pid)
 % A committed record of the fourth test set's reading with this link model
 % (docs/d91_fresh3_read_*.txt, docs/d91_set4.md step 5); records of aborted readings do not count.

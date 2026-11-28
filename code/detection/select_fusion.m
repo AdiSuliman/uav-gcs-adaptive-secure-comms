@@ -477,12 +477,3 @@ for q = unique(run(ismember(y, iB)))'
 end
 r = ok ./ max(n, 1);
 end
-
-function m = macro_f1(y, yh, C)
-f = zeros(1, C);
-for c = 1:C
-    tp = sum(yh == c & y == c); fp = sum(yh == c & y ~= c); fn = sum(yh ~= c & y == c);
-    f(c) = 2 * tp / max(2 * tp + fp + fn, 1);
-end
-m = mean(f);
-end

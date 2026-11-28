@@ -105,6 +105,80 @@ end
 verifyEqual(tc, monitor_cf('class_drop 4/5'), [4 5]);
 end
 
+%% ---------- detection and link helpers ----------
+function test_ternary_detection_link(tc)
+% P7: the detection and link copies (the D111-frozen ood_k2_run.m and ood_k2_rules.m keep theirs).
+ternary_vs(tc, {'code/detection/compare_architectures.m', 'code/detection/eval_detector.m', ...
+    'code/detection/eval_ood_detection.m', 'code/detection/eval_unseen_severity.m', 'code/detection/eval_unseen_snr.m', ...
+    'code/detection/head_cost.m', 'code/link/build_threat_model.m', 'code/link/validate_phy.m'}, 'ternary');
+end
+
+function test_macro_f1_integer_labels(tc)
+% P7: macro_f1 equals the integer-label copies of select_fusion, train_hybrid_net and train_spec_net
+% on random labels (RandStream mt19937ar seed 1), labels outside 1..C and empty sets included.
+R = {'code/detection/select_fusion.m', 'code/detection/train_hybrid_net.m', 'code/detection/train_spec_net.m'};
+F = cellfun(@(r, k) old_fn(tc, r, {'macro_f1'}, sprintf('mf%d', k)), R, num2cell(1:numel(R)), 'UniformOutput', false);
+rs = RandStream('mt19937ar', 'Seed', 1);
+for t = 1:300
+    C = randi(rs, [1 11]); n = randi(rs, [0 400]);
+    y = randi(rs, [0 C + 1], n, 1); yh = randi(rs, [0 C + 1], n, 1);
+    if mod(t, 3) == 0, y = y'; yh = yh'; end
+    if mod(t, 7) == 0, yh = y; end
+    for q = 1:numel(F)
+        verifyTrue(tc, isequaln(macro_f1(y, yh, C), F{q}(y, yh, C)), sprintf('%s, trial %d', R{q}, t));
+    end
+end
+end
+
+function test_sign0(tc)
+% P7: sign0 equals the copies of bit_reliability, extract_closed_loop_frames and jsi_inputs on random
+% arrays (RandStream mt19937ar seed 1) with zeros, -0, NaN, Inf, complex and integer values.
+R = {'code/link/bit_reliability.m', 'code/link/extract_closed_loop_frames.m', 'code/link/jsi_inputs.m'};
+F = cellfun(@(r, k) old_fn(tc, r, {'sign0'}, sprintf('s0_%d', k)), R, num2cell(1:numel(R)), 'UniformOutput', false);
+rs = RandStream('mt19937ar', 'Seed', 1);
+X = {[], 0, -0, NaN, Inf, -Inf, [0 -0 NaN 1 -2], int8([-3 0 4]), single([0 -1.5]), complex([0 1 -1], [0 0 2])};
+for t = 1:100
+    x = randn(rs, randi(rs, [0 6]), randi(rs, [0 6]), randi(rs, [1 3]));
+    x(rand(rs, size(x)) < 0.3) = 0; x(rand(rs, size(x)) < 0.05) = NaN;
+    X{end+1} = x; %#ok<AGROW>
+end
+for i = 1:numel(X)
+    for q = 1:numel(F)
+        verifyTrue(tc, isequaln(sign0(X{i}), F{q}(X{i})), sprintf('%s, input %d', R{q}, i));
+        verifyEqual(tc, class(sign0(X{i})), class(F{q}(X{i})));
+    end
+end
+end
+
+function test_load_norm(tc)
+% P7: load_norm equals the copies of eval_unseen_snr and eval_unseen_severity: no cache, a cache
+% newer than the split (read as is), a cache older than the split (rebuilt); same N, same cache.
+R = {'code/detection/eval_unseen_snr.m', 'code/detection/eval_unseen_severity.m'};
+F = cellfun(@(r, k) old_fn(tc, r, {'load_norm'}, sprintf('ln%d', k)), R, num2cell(1:numel(R)), 'UniformOutput', false);
+rs = RandStream('mt19937ar', 'Seed', 1);
+splits = struct('norm', struct('feat_mean', randn(rs, 1, 17), 'feat_std', rand(rs, 1, 17)));
+other = struct('feat_mean', randn(rs, 1, 17), 'feat_std', rand(rs, 1, 17));
+here = pwd; cb = onCleanup(@() cd(here)); %#ok<NASGU>
+for q = 1:numel(F)
+    for st = 1:3
+        out = cell(1, 2);
+        for v = 1:2
+            w = fullfile(tc.TestData.tmp, sprintf('ln_%d_%d_%d', q, st, v)); mkdir(fullfile(w, 'data')); cd(w);
+            save('data/splits.mat', 'splits');
+            if st > 1
+                feat_mean = other.feat_mean; feat_std = other.feat_std; save('data/gui_norm_stats.mat', 'feat_mean', 'feat_std');
+                t0 = java.io.File(fullfile(w, 'data', 'splits.mat')).lastModified();
+                java.io.File(fullfile(w, 'data', 'gui_norm_stats.mat')).setLastModified(t0 + 1e5 * (2 * (st == 2) - 1));
+            end
+            if v == 1, N = load_norm(); else, N = F{q}(); end
+            out{v} = {N, load('data/gui_norm_stats.mat')};
+            cd(here);
+        end
+        verifyTrue(tc, isequaln(out{1}, out{2}), sprintf('%s, state %d', R{q}, st));
+    end
+end
+end
+
 %% ---------- helpers ----------
 function ternary_vs(tc, rels, name)
 % ternary equals the local copy name of each file on logical, numeric, char, cell, struct and
