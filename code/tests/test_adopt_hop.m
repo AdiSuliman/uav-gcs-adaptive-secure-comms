@@ -79,7 +79,7 @@ end
 
 %% ---------- the readers off = the parent ----------
 function test_hooks_off_are_the_parent(tc)
-% Each reader is the tree's file but for added lines that all name the adoption; off, each hook
+% Each reader's code is the tree's code but for added lines that all name the adoption; off, each hook
 % returns its input (test_dqn_call_and_key), and the run_cache keys gain nothing.
 H = {'code/decision/evaluate_policies.m', 1; 'code/decision/experiment_combo_generalization.m', 5; ...
     'code/decision/experiment_unknown_threat.m', 5; 'code/evaluation/edge_map.m', 6; 'code/evaluation/measure_latency.m', 4};
@@ -600,14 +600,20 @@ rmdir(d, 's');
 end
 
 function [missing, added] = line_diff(tc, rev, rel)
-old = rev_lines(tc, rev, rel);
-new = regexp(strrep(fileread(fullfile(tc.TestData.root, rel)), char(13), ''), '\n', 'split');
+% Code lines only: whole-line comments and blank lines are left out on both sides.
+old = code_lines(rev_lines(tc, rev, rel));
+new = code_lines(regexp(strrep(fileread(fullfile(tc.TestData.root, rel)), char(13), ''), '\n', 'split'));
 j = 1; missing = {}; kept = false(1, numel(new));
 for i = 1:numel(old)
     k = find(strcmp(new(j:end), old{i}), 1);
     if isempty(k), missing{end+1} = old{i}; else, kept(j + k - 1) = true; j = j + k; end %#ok<AGROW>
 end
 added = new(~kept);
+end
+
+function L = code_lines(L)
+t = strtrim(L);
+L = L(~startsWith(t, '%') & ~strcmp(t, ''));
 end
 
 function L = rev_lines(tc, rev, rel)
