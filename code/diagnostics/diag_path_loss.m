@@ -52,7 +52,8 @@ fid = fopen('results/diag_path_loss.txt', 'w'); fprintf(fid, '%s\n', rep{:}); fc
 fprintf('%s\n', rep{:});
 
 function specs = val_specs(c, nS, rr, reps, NE, T, rs)
-[s, r] = ndgrid(1:nS, rr);   % the geometries the cell flies s = repmat(s(:)', 1, reps); r = repmat(r(:)', 1, reps);
+[s, r] = ndgrid(1:nS, rr);                                  % the geometries the cell flies
+s = repmat(s(:)', 1, reps); r = repmat(r(:)', 1, reps);
 n = numel(s); nb = ceil(n / NE); pad = nb * NE - n;
 k_ = mod(0:n + pad - 1, n) + 1; s = s(k_); r = r(k_);
 specs = cell(1, nb);

@@ -6345,6 +6345,25 @@ end
 verifyNotEmpty(tc, strfind(fileread(which('train_dqn')), 'DU = drop_unit(DROP_MODE);'));
 end
 
+function test_diag_path_loss_reps(tc)
+% diag_path_loss.m flies every geometry of a path-loss cell at every Eb/N0 REPS times: the
+% repetition is a code line of its own, not the tail of the grid line's comment, and the grid
+% lines give nS x geometries x reps episodes.
+src = strrep(fileread(which('diag_path_loss')), char(13), '');
+verifyNotEmpty(tc, regexp(src, '\n\s*s = repmat\(s\(:\)'', 1, reps\); r = repmat\(r\(:\)'', 1, reps\);', 'once'));
+i0 = strfind(src, '[s, r] = ndgrid(1:nS, rr);'); i1 = strfind(src, 'n = numel(s);');
+verifyNumElements(tc, i0, 1); verifyNumElements(tc, i1, 1);
+for c = {3, [2 5], 4; 6, 1:5, 1}'
+    verifyEqual(tc, grid_count(src(i0(1):i1(1) + 12), c{:}), c{1} * numel(c{2}) * c{3}, sprintf('reps %d', c{3}));
+end
+end
+
+function n = grid_count(code, nS, rr, reps) %#ok<INUSD>
+% n of the grid lines of diag_path_loss.m's val_specs for nS Eb/N0 points, geometries rr, reps.
+n = NaN;
+eval(code);
+end
+
 function test_drop_cusum_bounded(tc)
 % The CUSUM drop alarm clears when the drop ends (drop_cusum.m bounded at twice the
 % threshold: its end read by the same test in reverse) and its reference resumes
