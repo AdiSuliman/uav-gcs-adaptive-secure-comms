@@ -217,7 +217,7 @@ CF = decision_config().confirm;                             % every confirmation
 MN = decision_config().monitors;
 if exist('CFG', 'var') && isstruct(CFG) && isfield(CFG, 'monitors'), MN = CFG.monitors; end
 for mn = MN(:)'
-    tk = strsplit(mn{1}); CF(end+1, :) = sscanf(tk{2}, '%d/%d')'; %#ok<SAGROW>
+    CF(end+1, :) = monitor_cf(mn{1}); %#ok<SAGROW>
 end
 CF = unique(CF, 'rows');
 EBNO_THR = PP.ebno(1);                                      % false alarms from the KPI 1 threshold up (KPI 6)
@@ -327,7 +327,7 @@ rw = {'', sprintf(['The whole monitor at no_action per confirmation (%s, %s): fa
 if isempty(CV)
     rw{end+1} = 'No clean validation flights: every monitor at the form''s threshold above, the sweeper''s confirmation not adopted.';
     for m = 1:numel(MON)
-        tk = strsplit(MON{m}); MONP(m).cf = sscanf(tk{2}, '%d/%d')';
+        MONP(m).cf = monitor_cf(MON{m});
         MONP(m).pick = thr_val; if ~isfinite(thr_val), MONP(m).pick = drop_db; end
     end
 else
@@ -353,7 +353,7 @@ else
     for sw = 1:2
         cs = []; if sw == 2, cs = CS; end
         for m = 1:numel(MON)
-            tk = strsplit(MON{m}); cf = sscanf(tk{2}, '%d/%d')';
+            cf = monitor_cf(MON{m});
             k = arrayfun(@(t) sum(any(monitor_confirm(Tc, drop_alarm, t, cf, cs), 2)), [GF, Inf]);
             up = arrayfun(@(x) cp_upper(x, ncl, true), k);
             j = find(up(1:end-1) <= FA_BOUND, 1);
@@ -716,7 +716,7 @@ R = cell(1, 2);
 for sw = 1:2
     cs = []; if sw == 2, cs = CS; end
     for m = 1:numel(MON)
-        tk = strsplit(MON{m}); cf = sscanf(tk{2}, '%d/%d')';
+        cf = monitor_cf(MON{m});
         k = arrayfun(@(t) sum(any(monitor_confirm(Tc, drop_alarm, t, cf, cs), 2)), [GF, Inf]);
         up = arrayfun(@(x) cp_upper(x, ncl, true), k);
         j = find(up(1:end-1) <= FA, 1);
@@ -787,7 +787,7 @@ for which = 1:2
     FA = FA5; if which == 2, FA = FA35; end
     R = struct('cf', {}, 'pick', {}, 'admissible', {}, 'k', {}, 'n', {}, 'bound', {}, 'lat', {}, 'ppass', {});
     for m = 1:numel(MON)
-        tk = strsplit(MON{m}); cf = sscanf(tk{2}, '%d/%d')';
+        cf = monitor_cf(MON{m});
         k = arrayfun(@(t) sum(any(monitor_confirm(Tc, drop_alarm, t, cf, CS), 2)), [GF, Inf]);
         up = arrayfun(@(x) cp_upper(x, ncl, true), k);
         j = find(up(1:end-1) <= FA, 1);

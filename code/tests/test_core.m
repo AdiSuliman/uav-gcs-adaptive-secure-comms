@@ -12884,7 +12884,7 @@ end
 
 function test_cleanup_equiv_suite(tc)
 % test_cleanup_equiv.m (the cleanup's shared helpers against the local copies they replace).
-nested_suite(tc, 'test_cleanup_equiv', 3);
+nested_suite(tc, 'test_cleanup_equiv', 4);
 end
 
 function nested_suite(tc, name, floor_n)

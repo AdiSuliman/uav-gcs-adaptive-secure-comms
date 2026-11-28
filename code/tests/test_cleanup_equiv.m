@@ -82,6 +82,29 @@ verifyEqual(tc, kpi6_fresh_marker('sha', f{3}), file_sha256(f{3}));
 delete(f{4});
 end
 
+%% ---------- monitor_cf ----------
+function test_monitor_cf_names(tc)
+% Row 9: monitor_cf equals the five inline parses of choose_drop_threshold.m at the base commit on
+% the four monitor names of decision_config.m and on other names of the same form.
+d = parent_copy_rev(tc, 'code/decision/choose_drop_threshold.m', tc.TestData.base);
+L = splitlines(strrep(fileread(fullfile(d, 'choose_drop_threshold.m')), char(13), '')); rmdir(d, 's');
+L = strtrim(L(contains(L, 'sscanf(tk{2}, ''%d/%d'')''')));
+verifyNumElements(tc, L, 5);
+t = regexp(regexprep(L, '\s*%#ok<\w+>$', ''), '^tk = strsplit\([^;]+\); [^=]+ = (sscanf\(tk\{2\}, ''%d/%d''\)'');$', 'tokens', 'once');
+verifyFalse(tc, any(cellfun(@isempty, t)));
+x = unique(cellfun(@(c) c{1}, t, 'UniformOutput', false));
+assertNumElements(tc, x, 1);
+dd = fullfile(tc.TestData.tmp, 'old_mcf'); mkdir(dd);
+write_text(fullfile(dd, 'old_mcf.m'), sprintf('function cf = old_mcf(name)\ntk = strsplit(name); cf = %s;\nend\n', x{1}));
+addpath(dd); clear old_mcf; cl = onCleanup(@() fixture_off(dd, 'old_mcf')); %#ok<NASGU>
+N = [decision_config().monitors, {'class_cusum 2/3', 'class_drop 10/12', 'drop 1/1'}];
+verifyEqual(tc, decision_config().monitors, {'class_drop 3/3', 'class_drop 2/2', 'class_drop 4/5', 'class_drop 5/5'});
+for k = 1:numel(N)
+    verifyEqual(tc, monitor_cf(N{k}), old_mcf(N{k}), N{k});
+end
+verifyEqual(tc, monitor_cf('class_drop 4/5'), [4 5]);
+end
+
 %% ---------- helpers ----------
 function ternary_vs(tc, rels, name)
 % ternary equals the local copy name of each file on logical, numeric, char, cell, struct and
