@@ -1,7 +1,8 @@
 function tests = test_cleanup_equiv
 %TEST_CLEANUP_EQUIV  The shared helpers of the cleanup (batch B3) against the local copies they
 %   replace: each local copy is read from the base commit (16831e1) through parent_copy_rev and run
-%   beside the shared file on the same inputs. Run from the repository root:
+%   beside the shared file on the same inputs. The run-time changes of batch B5 against their base
+%   commit (eec6ed8), the same way. Run from the repository root:
 %   results = runtests('code/tests/test_cleanup_equiv.m').
 tests = functiontests(localfunctions);
 end
@@ -12,6 +13,7 @@ addpath(fullfile(tc.TestData.root, 'code'));
 setup_paths;
 addpath(fullfile(tc.TestData.root, 'code', 'tests', 'helpers'));
 tc.TestData.base = '16831e1';                            % the batch's base commit
+tc.TestData.base5 = 'eec6ed8';                           % batch B5's
 tmp_workdir(tc);
 end
 
@@ -232,6 +234,109 @@ for f = {'build_check_pools', 'build_clean_test_pools', 'build_policy_pools', 'e
 end
 end
 
+%% ---------- B5: idle_rssi's cache (P1) ----------
+function test_idle_cache_bit_identical(tc)
+% P1: idle_rssi.m with the cache equals it without and the base commit's copy, on a tone in a
+% combination, a faulty connector, WLAN packets with noise bursts, the sweeper beside a spoofer
+% and the reactive jammer, all on the delay line, in a roll-in: the first call and the reuse,
+% another Level gain, calibration, cap reference and gate timing under the same key, subsets of
+% frames, an ambient emitter without the measurement, another configuration's level and
+% combiner under the same key; a changed key field (Doppler, tone offset) is a new entry.
+p = b5_params(tc); p.tdl = true; nr = p.n_rx;
+old = old_fn(tc, 'code/link/idle_rssi.m', {'idle_rssi', 'level_field', 'on_share', 'seed_stream_of', 'gam_m'}, ...
+    'idle', tc.TestData.base5);
+ctx = idle_ctx_fixture(p);
+nf = 5; T = {'tone_jamming+path_loss', 'jamming+antenna_fault', 'benign_interference+noise_burst', ...
+    'spoofing+sweeping_jammer', 'reactive_jamming'};
+for i = 1:numel(T)
+    q = p; q.active_threat = T{i}; q.fault_onset_frames = [2 4];
+    [~, ~, in] = idle_rssi(q, ctx, [], 1);
+    ion = rand(RandStream('mt19937ar', 'Seed', i), 3, in.NBI, nf);
+    o0 = cached(@idle_rssi, q, ctx, ion, 1:nf, struct(), []);
+    verifyTrue(tc, isequaln(o0, cached(old, q, ctx, ion, 1:nf, struct(), [])), [T{i} ': no cache vs the base commit']);
+    M = idle_cache('new');
+    o1 = cached(@idle_rssi, q, ctx, ion, 1:nf, struct(), M); n1 = M.Count;
+    o2 = cached(@idle_rssi, q, ctx, ion, 1:nf, struct(), M);
+    verifyTrue(tc, isequaln(o1, o0) && isequaln(o2, o0), [T{i} ': first call, reuse']);
+    verifyEqual(tc, double([n1, M.Count]), [1 1], T{i});
+    c2 = ctx; c2.lev = 0.6; c2.cal = -c2.cal; c2.cap = 0.5; c2.gate = [0.043 0.012 0 0.5];
+    verifyTrue(tc, isequaln(cached(@idle_rssi, q, c2, ion, 1:nf, struct(), M), cached(@idle_rssi, q, c2, ion, 1:nf, struct(), [])), ...
+        [T{i} ': other block values under the key']);
+    verifyTrue(tc, isequaln(cached(@idle_rssi, q, ctx, ion(:, :, [1 4]), [1 4], struct(), M), ...
+        cached(@idle_rssi, q, ctx, ion(:, :, [1 4]), [1 4], struct(), [])), [T{i} ': frames 1 and 4']);
+    amb = 50 * thermal_nv(q) * rand(RandStream('mt19937ar', 'Seed', 10 + i), in.NBI, nr, 2);
+    o = struct('meas', false, 'ambient', amb);
+    verifyTrue(tc, isequaln(cached(@idle_rssi, q, ctx, ion(:, :, [3 5]), [3 5], o, M), ...
+        cached(@idle_rssi, q, ctx, ion(:, :, [3 5]), [3 5], o, [])), [T{i} ': ambient, no measurement']);
+    q2 = q; q2.jsr_db = q.jsr_db - 7; q2.tone_jsr_db = q.tone_jsr_db - 7; q2.rx_combiner = 'mmse';
+    verifyTrue(tc, isequaln(cached(@idle_rssi, q2, ctx, ion, 1:nf, struct(), M), cached(@idle_rssi, q2, ctx, ion, 1:nf, struct(), [])), ...
+        [T{i} ': another configuration, same key']);
+    verifyEqual(tc, double(M.Count), 1, T{i});
+    c3 = ctx; c3.fd = 120;
+    verifyTrue(tc, isequaln(cached(@idle_rssi, q, c3, ion, 1:nf, struct(), M), cached(@idle_rssi, q, c3, ion, 1:nf, struct(), [])), ...
+        [T{i} ': another Doppler']);
+    q3 = q; q3.tone_offset_hz = q.tone_offset_hz / 2;
+    verifyTrue(tc, isequaln(cached(@idle_rssi, q3, ctx, ion, 1:nf, struct(), M), cached(@idle_rssi, q3, ctx, ion, 1:nf, struct(), [])), ...
+        [T{i} ': another tone offset']);
+    verifyEqual(tc, double(M.Count), 3, T{i});
+end
+verifyNotEmpty(tc, strfind(fileread(which('idle_rssi')), 'los_phase(ctx.aoa(c), att, ctx.yaw, ctx.fd, tq)'));
+end
+
+function test_idle_cache_emitter_path(tc)
+% P1: emitter_idle.m (the dataset's idle time with an emitter of opportunity) through this
+% checkout's idle_rssi.m equals the base commit's emitter_idle.m with its idle_rssi.m.
+p = b5_params(tc); p.tdl = true;
+old_fn(tc, 'code/link/idle_rssi.m', {'idle_rssi', 'level_field', 'on_share', 'seed_stream_of', 'gam_m'}, 'eidr', tc.TestData.base5);
+d = parent_copy_rev(tc, 'code/link/emitter_idle.m', tc.TestData.base5);
+s = strrep(fileread(fullfile(d, 'emitter_idle.m')), 'idle_rssi(', 'old_eidr(');
+s = regexprep(s, '\<emitter_idle\(', 'old_emitter_idle(', 'once');
+rmdir(d, 's'); dd = fullfile(tc.TestData.tmp, 'old_emitter_idle'); mkdir(dd);
+write_text(fullfile(dd, 'old_emitter_idle.m'), s);
+addpath(dd); clear old_emitter_idle
+tc.addTeardown(@() fixture_off(dd, 'old_emitter_idle'));
+ctx = idle_ctx_fixture(p);
+for T = {'antenna_fault', 'airframe_shadowing'}
+    q = p; q.active_threat = T{1};
+    [~, ~, in] = idle_rssi(q, ctx, [], 1);
+    F = struct('idle_ctx', ctx, 'idle_on', single(rand(RandStream('mt19937ar', 'Seed', 7), 3, in.NBI, 6)));
+    [Z1, n1] = emitter_idle(F, q, 4930011, 2:6);
+    [Z0, n0] = old_emitter_idle(F, q, 4930011, 2:6);
+    verifyTrue(tc, isequaln({Z1, n1}, {Z0, n0}), T{1});
+    verifyTrue(tc, any(isfinite(Z1(:))), T{1});
+end
+end
+
+function test_idle_cache_pool_cell(tc)
+% P1: pool_cell.m's pools with the cache equal the base commit's pool_cell.m,
+% extract_closed_loop_frames.m and idle_rssi.m (no cache) on one flight with geo overrides at two
+% Eb/N0, a tone in a combination and WLAN packets on the delay line, four configurations (two
+% sharing a run through p.fec alone).
+p = b5_params(tc); p.quiet_build = true; p.tdl = true;
+fns = {'pool_cell', 'extract_closed_loop_frames', 'idle_rssi'};
+od = fullfile(tc.TestData.tmp, 'b5_old_pool'); mkdir(od);
+for f = {'code/decision/pool_cell.m', 'code/link/extract_closed_loop_frames.m', 'code/link/idle_rssi.m'}
+    d = parent_copy_rev(tc, f{1}, tc.TestData.base5); [~, nm] = fileparts(f{1});
+    copyfile(fullfile(d, [nm '.m']), fullfile(od, [nm '.m'])); rmdir(d, 's');
+end
+tc.addTeardown(@() fixture_off(od, 'pool_cell'));
+opt = struct('F_SUB', 5, 'tw', 10, 'delay_bits', 20);
+g = struct('seed', 4930021, 'speed', 90, 'run', 1, 'alt', 140, 'ksig', 6, 'aoa1', 25, 'rho', 0.5);
+A = {'no_action', 'spatial_diversity', 'power_control', 'fec_interleave'};
+C = decision_config();
+for T = {'tone_jamming+path_loss', 'benign_interference'}
+    q = threat_params(p, T{1}, C.nominal, C);
+    addpath(od, '-begin'); clear(fns{:});
+    verifyEqual(tc, which('pool_cell'), fullfile(od, 'pool_cell.m'));
+    P0 = pool_cell(q, T{1}, A, [4 11], {g, g}, [], opt);
+    rmpath(od); clear(fns{:});
+    P1 = pool_cell(q, T{1}, A, [4 11], {g, g}, [], opt);
+    verifyTrue(tc, isequaln(P1, P0), T{1});
+    verifyTrue(tc, all(cellfun(@(Q) any(isfinite(Q.idle(:))), P1(:))), T{1});
+end
+close_system('UAV_GCS_Threat_Link', 0);
+end
+
 %% ---------- helpers ----------
 function ternary_vs(tc, rels, name)
 % ternary equals the local copy name of each file on logical, numeric, char, cell, struct and
@@ -249,6 +354,26 @@ for r = 1:numel(rels)
         end
     end
 end
+end
+
+function p = b5_params(tc)
+% This checkout's params (init_params.m, profile 1) in the test's folder.
+cd(tc.TestData.tmp); evalc('init_params'); p = load('params.mat').params;
+end
+
+function ctx = idle_ctx_fixture(p)
+% Block values of a run (idle_context.m) in a roll-in, the delay line's first taps on.
+NT = 1 + p.tdl * floor(p.tdl_max_ns / p.tdl_step_ns);
+tdl = zeros(NT, 4); tdl(1, :) = 1; tdl(2:min(4, NT), :) = 0.4;
+ctx = struct('seed', seed_base(4930001), 'fd', 310, 'lev', 1.3, 'aoa', [10 -20 35], 'kfac', [8 6], 'yaw', 4, ...
+    'rho', 0.4, 'att', [5 2 20 1 0.5 2 0.3 0.01 25 0], 'gate', [0.05 0.01 0 0.5], 'tdl', tdl, 'cap', 0.9, ...
+    'cal', 0.1 * (1:p.n_rx));
+end
+
+function o = cached(f, q, ctx, ion, pos, opt, M)
+% All three outputs of f(q, ctx, ion, pos, opt) with the cache M ([] none).
+if isa(M, 'containers.Map'), opt.cache = M; end
+o = cell(1, 3); [o{:}] = f(q, ctx, ion, pos, opt);
 end
 
 function o = outcome(f)
@@ -274,12 +399,18 @@ tc.addTeardown(@() fixture_off(dd, fn));
 f = str2func(fn);
 end
 
-function f = old_fn(tc, rel, names, tag)
-% The local function names{1} of rel as the base commit holds it, renamed old_<tag>, with the
-% local functions names{2:end} it calls, in a function file on the path; f is its handle.
-d = parent_copy_rev(tc, rel, tc.TestData.base);
+function f = old_fn(tc, rel, names, tag, rev)
+% The local function names{1} of rel as the base commit (or rev; '' this checkout) holds it,
+% renamed old_<tag>, with the local functions names{2:end} it calls, in a function file on the
+% path; f is its handle.
+if nargin < 5, rev = tc.TestData.base; end
 [~, nm, ext] = fileparts(rel);
-src = fileread(fullfile(d, [nm ext])); rmdir(d, 's');
+if isempty(rev)
+    src = fileread(fullfile(tc.TestData.root, rel));
+else
+    d = parent_copy_rev(tc, rel, rev);
+    src = fileread(fullfile(d, [nm ext])); rmdir(d, 's');
+end
 L = splitlines(strrep(src, char(13), ''));
 fn = ['old_' tag];
 txt = {};

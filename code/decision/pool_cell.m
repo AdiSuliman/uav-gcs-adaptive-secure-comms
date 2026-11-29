@@ -43,6 +43,7 @@ stop_of = @(nf) num2str((nf - 1) * p.frame_duration);   % frames at 0 .. the sto
 P = cell(nS, nA, nSp);
 [C, map, twin] = pool_configs(p, threat, actions);
 info = struct('n_unique', sum(map == 1:nA), 'map', map);
+ic = idle_cache('new');                             % the idle time's channel powers, shared by the configurations' runs
 for a = find(twin == 1:nA)
     tw = find(twin == a);                           % this run's configurations, a first
     p2 = C(a).p; g_db = C(a).g_db;
@@ -63,7 +64,7 @@ for a = find(twin == 1:nA)
                 d = link_seed(modelName, seed, fd, struct('ebno', ebno(s), 'alt_m', geo_value(g, 'alt', r), ...
                     'k_sig_db', geo_value(g, 'ksig', r), 'aoa1_deg', geo_value(g, 'aoa1', r), 'rho', geo_value(g, 'rho', r), ...
                     'event_frame', geo_value(g, 'event', r), 'frames', nf));
-                [F, T] = extract_closed_loop_frames(sim(modelName, 'StopTime', stop_of(nf)), p2, opt.delay_bits);
+                [F, T] = extract_closed_loop_frames(sim(modelName, 'StopTime', stop_of(nf)), p2, opt.delay_bits, ic);
                 disk_guard;
                 erx = received_ebno(p2.active_threat, ebno(s) + g_db - loss, F.act_comp, p2.path_loss_db);
                 for i = 1:numel(tw)

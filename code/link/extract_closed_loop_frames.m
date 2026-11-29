@@ -1,4 +1,4 @@
-function [F, T] = extract_closed_loop_frames(out, p, delay_bits)
+function [F, T] = extract_closed_loop_frames(out, p, delay_bits, cache)
 %EXTRACT_CLOSED_LOOP_FRAMES  Every frame of one sim() run: what the UAV receiver
 % measures, and the ground truth kept for evaluation. Single source for the
 % per-frame measurements of the dataset, the decision-layer pools and the GUI.
@@ -10,6 +10,8 @@ function [F, T] = extract_closed_loop_frames(out, p, delay_bits)
 %   p           params of the run (frame_length, sps, rolloff, filter_span, fec)
 %   delay_bits  Tx + Rx filter delay in bits (20); 0 with a quiet slot longer than
 %               the filter delay (the receiver then outputs each frame's own bits)
+%   cache       optional: idle_cache.m's cache of the idle time's channel powers, shared by
+%               the runs of one pool_cell.m call
 %
 % Output F, one entry per frame (1 x nf unless stated):
 %   nf, iq{f}, ref, sinr_ant (antennas x frames, diagnostics only)
@@ -142,13 +144,15 @@ catch
 end
 F.q_iot = 10*log10(mean(pq, 1) / nv);
 F.q_react = 10*log10(pe(k) ./ pq(k));
-[F.idle, F.act_idle, F.idle_R, F.idle_ctx, F.idle_on] = idle_measure(out, p, ion, nf);
+if nargin < 4, cache = []; end
+[F.idle, F.act_idle, F.idle_R, F.idle_ctx, F.idle_on] = idle_measure(out, p, ion, nf, cache);
 end
 
-function [S, A, R, ctx, ion] = idle_measure(out, p, ion, nf)
+function [S, A, R, ctx, ion] = idle_measure(out, p, ion, nf, cache)
 % The idle time before every frame (idle_rssi.m, idle_summary.m): S its record (24 x frames),
 % A the share of it with the threat on the air, R the RSSI (bins x antennas x frames), ctx the
-% run's block values; NaN without idle sensing (p.idle_rssi_hz 0) or the model's blocks.
+% run's block values; NaN without idle sensing (p.idle_rssi_hz 0) or the model's blocks. cache:
+% idle_rssi.m's opt.cache ([] none).
 nm = idle_summary('names');
 S = nan(numel(nm), nf); A = nan(1, nf); R = []; ctx = [];
 if ~isfield(p, 'idle_rssi_hz') || isempty(p.idle_rssi_hz) || p.idle_rssi_hz <= 0, return; end
@@ -158,7 +162,7 @@ catch
     ctx = [];
 end
 if isempty(ctx), return; end
-[R, A] = idle_rssi(p, ctx, ion, 1:nf);
+[R, A] = idle_rssi(p, ctx, ion, 1:nf, struct('cache', cache));
 S = idle_summary(R, p)';
 R = single(R); ion = single(ion);
 end
