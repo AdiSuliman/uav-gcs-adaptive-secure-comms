@@ -134,8 +134,8 @@ for v = 1:nV
     for e = 1:numel(ebs), m = eb' == ebs(e); PE(v, e) = 100 * macro_present(yt(m), yp(m), C); end
     if any(beyond), BY(v) = 100 * mean(yp(beyond) == yt(beyond)); end
     if fz
-        [VA(v, 2:3), FV(v, :)] = fused_oof(sp.val, Pv, FZ.N, FZ.lambda, tv, fold, cls_names, tf, cues, FZ.FM);
-        Zv = fuse_classes('windows', sp.val, Pv, FZ.N, cues); Zt = fuse_classes('windows', sp.test, Pt, FZ.N, cues);
+        [VA(v, 2:3), FV(v, :), Zv] = fused_oof(sp.val, Pv, FZ.N, FZ.lambda, tv, fold, cls_names, tf, cues, FZ.FM);
+        Zt = fuse_classes('windows', sp.test, Pt, FZ.N, cues);
         FMv = fuse_classes('refit', FZ.FM, Zv, tv, C, FZ.lambda, fold, []);
         pt = fuse_classes('apply', FMv, Zt); [~, kf] = max(pt, [], 2);
         [~, kl] = max(latch_runs(pt, sp.test.run, sp.test.pos, sp.test.gain_ant, cls_names, os_thr), [], 2);
@@ -199,11 +199,11 @@ if fz, arch.test_fused_pct = FT; end
 save('results/architecture_comparison.mat', 'arch');
 clear sp
 
-function [mf, f1] = fused_oof(va, P, N, lambda, tv, fold, classes, tf, cues, FMd)
+function [mf, f1, Z] = fused_oof(va, P, N, lambda, tv, fold, classes, tf, cues, FMd)
 % The fused class out of fold on the validation split (select_fusion.m's folds, N and
 % lambda fixed, the deployed fusion FMd's form): macro-F1 % fused and with the latched cause of
-% a lost branch (each fold latched at tf(fold), its threshold chosen on the other folds), and
-% the fused per-class F1 %.
+% a lost branch (each fold latched at tf(fold), its threshold chosen on the other folds), the
+% fused per-class F1 %, and Z, the validation split's fusion windows.
 C = size(P, 2);
 Z = fuse_classes('windows', va, P, N, cues);
 pc = zeros(size(P)); pl = pc;

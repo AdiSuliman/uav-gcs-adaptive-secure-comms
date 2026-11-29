@@ -337,6 +337,33 @@ end
 close_system('UAV_GCS_Threat_Link', 0);
 end
 
+%% ---------- B5: compare_architectures' validation windows (P5) ----------
+function test_fused_oof_windows(tc)
+% P5: fused_oof returns the validation windows compare_architectures.m built a second time
+% (fuse_classes 'windows' on the same split, probabilities, N and cues); its other outputs are the
+% base commit's.
+rel = 'code/detection/compare_architectures.m';
+nw = old_fn(tc, rel, {'fused_oof', 'per_class_f1'}, 'foof_new', '');
+od = old_fn(tc, rel, {'fused_oof', 'per_class_f1'}, 'foof_old', tc.TestData.base5);
+rs = RandStream('mt19937ar', 'Seed', 6); nr = 3; nR = 10; L = 9; n = nR * L; Nf = 3;
+nm = idle_summary('names'); nF = numel(link_features('names'));
+cls = {'none', 'antenna_fault', 'airframe_shadowing'};
+I = 2 * rand(rs, n, numel(nm)); I(:, strcmp(nm, 'gap_ms')) = 10;
+va = struct('run', repelem((1:nR)', L), 'pos', repmat((1:L)', nR, 1), 'gain_ant', randn(rs, n, nr), ...
+    'feats_raw', randn(rs, n, nF), 'feat_names', {link_features('names')}, 'idle', I);
+P = rand(rs, n, 3); P = P ./ sum(P, 2);
+tv = randi(rs, 3, n, 1); fold = mod(va.run - 1, 5) + 1; tf = [0.2 0.5 0.8 1.1 1.4];
+cues = struct('cfar', [1 0.5 0.4], 'iso', true);
+FMd = fuse_classes('fit', fuse_classes('windows', va, P, Nf, cues), tv, 3, 1e-3);
+[m1, f1, Z] = nw(va, P, Nf, 1e-3, tv, fold, cls, tf, cues, FMd);
+[m0, f0] = od(va, P, Nf, 1e-3, tv, fold, cls, tf, cues, FMd);
+verifyTrue(tc, isequaln({m1, f1}, {m0, f0}));
+verifyTrue(tc, isequal(Z, fuse_classes('windows', va, P, Nf, cues)));
+s = strrep(fileread(fullfile(tc.TestData.root, rel)), char(13), '');
+verifyNumElements(tc, strfind(s, '[VA(v, 2:3), FV(v, :), Zv] = fused_oof(sp.val, Pv, FZ.N, FZ.lambda, tv, fold, cls_names, tf, cues, FZ.FM);'), 1);
+verifyEmpty(tc, strfind(s, 'fuse_classes(''windows'', sp.val'));
+end
+
 %% ---------- helpers ----------
 function ternary_vs(tc, rels, name)
 % ternary equals the local copy name of each file on logical, numeric, char, cell, struct and
