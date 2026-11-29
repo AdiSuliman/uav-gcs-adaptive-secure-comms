@@ -364,6 +364,38 @@ verifyNumElements(tc, strfind(s, '[VA(v, 2:3), FV(v, :), Zv] = fused_oof(sp.val,
 verifyEmpty(tc, strfind(s, 'fuse_classes(''windows'', sp.val'));
 end
 
+%% ---------- B5: validate_phy's parallel arms (P2) ----------
+function test_validate_phy_parallel_arms(tc)
+% P2: validate_phy.m runs its independent runs (the V1-V8 cases, V11, V12, the V12c and V13 rows)
+% as parfor loops on nw workers (0: here, in order), each body the base commit's statements or a
+% call of a row function holding them; V11 after the cases; the workers through pool_open.m at
+% the session's thread count, the turn held to the end; the run-time proof against the base
+% commit is the B5 harness (b5_p2proof.m: serial vs 6 workers, isequal).
+s = strrep(fileread(which('validate_phy')), char(13), '');
+d = parent_copy_rev(tc, 'code/link/validate_phy.m', tc.TestData.base5);
+o = strrep(fileread(fullfile(d, 'validate_phy.m')), char(13), ''); rmdir(d, 's');
+verifyNumElements(tc, regexp(s, 'parfor \([a-z] = 1:[^,]+, nw\)'), 5);
+verifyEmpty(tc, strfind(o, 'parfor'));
+verifyNotEmpty(tc, strfind(s, 'function [ok, v12] = validate_phy(only, rows, nw)'));
+verifyNotEmpty(tc, regexp(s, 'turn = \[\];\nif nw > 0\n    turn = pool_open\(nw\);[^\n]*\n    nt = maxNumCompThreads;\n    spmd, maxNumCompThreads\(nt\); end', 'once'));
+verifyLessThan(tc, strfind(s, 'CV = case_curves(p0, cases, 1:nC, CFG, modelName, delay_bits, iEnd, iFroz, nw);'), ...
+    strfind(s, '%% V11 real receiver against the ideal one'));
+verifyNumElements(tc, strfind(s, 'evalc(''build_threat_model(p)'')'), 2);    % run_curve and the V13 row, outside any parfor body
+pb = regexp(s, 'parfor \([^\n]*\n(.*?)\nend\n', 'tokens');
+verifyNumElements(tc, pb, 5);
+for k = 1:numel(pb), verifyEmpty(tc, strfind(pb{k}{1}, 'eval'), pb{k}{1}); end
+% the bodies: the base commit's statements (case loop, V11, the V12c and V13 rows)
+for k = {'p.jsr_db = 10; p.seed = 1000 + c; p.rx_sync = ''ideal'';', 'p.jsr_db = 10; p.seed = 1000 + c; p.rx_sync = ''real'';', ...
+        'p.int_aoa_deg(1) = p0.int_aoa_deg(end); p.seed = 1000 + iEnd;', 'p.tdl = true; p.tdl_random = false;', ...
+        'link_seed(modelName, p.seed * 100 + r, p.v_max * p.carrier_freq / p.c_light);', ...
+        'T = v13_theory(out, p, [F.sync_d; F.cfo_hz], D);'}
+    verifyNotEmpty(tc, strfind(o, k{1}), k{1}); verifyNotEmpty(tc, strfind(s, k{1}), k{1});
+end
+verifyNotEmpty(tc, strfind(s, 'TH(c,:) = ber_theory(CFG.EbNo, cases{c,3}, L, cases{c,4});'));   % p.rician_k, p.rx_corr of case c
+verifyNotEmpty(tc, strfind(o, 'p.rician_k = cases{c,3}; p.int_rician_k = 10;'));
+verifyNotEmpty(tc, strfind(o, 'p.rx_corr = cases{c,4};'));
+end
+
 %% ---------- helpers ----------
 function ternary_vs(tc, rels, name)
 % ternary equals the local copy name of each file on logical, numeric, char, cell, struct and

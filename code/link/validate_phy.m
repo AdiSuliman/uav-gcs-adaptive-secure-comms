@@ -1,10 +1,16 @@
-function [ok, v12] = validate_phy(only, rows)
+function [ok, v12] = validate_phy(only, rows, nw)
 %% VALIDATE_PHY - Link physics against theory, multi-antenna UAV receiver
 %   ok = validate_phy()                 every check
 %   ok = validate_phy('flat')           every check but V12c (V12c alone below)
 %   [ok, v12] = validate_phy('V12c')    V12c alone (results/phy_validation_v12c.txt); rows
 %   [ok, v12] = validate_phy('V12c', rows)  picks cases of its table, v12 its results
 %   [ok, v13] = validate_phy('V13')     V13 alone (results/phy_validation_v13.txt)
+%   [ok, cv] = validate_phy('V1-V8', rows)  cases rows of the V1-V8 table alone, no report: cv their
+%                                       curves (BER, NERR, DLY, BR)
+%   ... = validate_phy(only, rows, nw)  the independent runs (the V1-V8 cases, V11, V12, the V12c and
+%                                       V13 rows) on nw process workers (default 6; pool_open.m: the
+%                                       parallel turn, each worker in its own folder, at this session's
+%                                       thread count); 0 runs them here, one after the other
 % Runs the threat model (UAV_GCS_Threat_Link) and compares the measured BER with
 % closed-form results:
 %   V1  AWGN (K = 60 dB, 1 antenna)          vs berawgn (closed-form QPSK in AWGN)
@@ -50,6 +56,7 @@ function [ok, v12] = validate_phy(only, rows)
 if ~exist('params.mat', 'file')
     error('params.mat not found. Run init_params.m first.');
 end
+if nargin < 3 || isempty(nw), nw = 6; end
 warning('off', 'Simulink:cgxe:LeakedJITEngine');
 S = load('params.mat'); p0 = S.params;
 if ~isfield(p0, 'n_rx')
@@ -80,9 +87,15 @@ modelName     = 'UAV_GCS_Threat_Link';
 delay_bits    = 20;
 t0 = tic;
 flat_only = nargin >= 1 && strcmpi(only, 'flat');
+turn = [];
+if nw > 0
+    turn = pool_open(nw);                  % held to the end
+    nt = maxNumCompThreads;
+    spmd, maxNumCompThreads(nt); end       % the workers at this session's thread count
+end
 if nargin >= 1 && strcmpi(only, 'V12c')
     if nargin < 2, rows = []; end
-    v12 = v12c(p0, modelName, delay_bits, rows);
+    v12 = v12c(p0, modelName, delay_bits, rows, nw);
     rep = [v12.rep, v12c_verdict(v12, tdl_on)];
     rep{end+1} = sprintf('V12c run time %.1f min', toc(t0)/60);
     if ~exist('results', 'dir'); mkdir('results'); end
@@ -93,7 +106,7 @@ if nargin >= 1 && strcmpi(only, 'V12c')
     return
 end
 if nargin >= 1 && strcmpi(only, 'V13')
-    v12 = v13(p0, modelName, delay_bits, S.params, tdl_on);
+    v12 = v13(p0, modelName, delay_bits, S.params, tdl_on, nw);
     rep = [v12.rep, {sprintf('V13 run time %.1f min', toc(t0)/60), sprintf('params_id %s', params_id(S.params))}];
     if ~exist('results', 'dir'); mkdir('results'); end
     fid = fopen('results/phy_validation_v13.txt', 'w'); fprintf(fid, '%s\n', rep{:}); fclose(fid);
@@ -127,23 +140,21 @@ iTh = find(cell2mat(cases(:, 7))' > 0); nTh = numel(iTh);
 iMRCj = find(startsWith(cases(:, 1), 'V8a')); iMMSEj = find(startsWith(cases(:, 1), 'V8b'));
 iEnd = find(startsWith(cases(:, 1), 'V8c')); iFroz = find(startsWith(cases(:, 1), 'V8d'));
 iDef = find(startsWith(cases(:, 1), 'V5 default'));
-BER = nan(nC, nS); NERR = zeros(nC, nS); TH = nan(nC, nS); GAP = nan(nC, 1); GSE = nan(nC, 1);
-DLY = nan(nC, 1);
-
+if nargin >= 1 && strcmpi(only, 'V1-V8')
+    if nargin < 2 || isempty(rows), rows = 1:nC; end
+    v12 = case_curves(p0, cases, rows, CFG, modelName, delay_bits, iEnd, iFroz, nw);
+    if bdIsLoaded(modelName), close_system(modelName, 0); end
+    ok = true;
+    return
+end
+TH = nan(nC, nS); GAP = nan(nC, 1); GSE = nan(nC, 1);
+CV = case_curves(p0, cases, 1:nC, CFG, modelName, delay_bits, iEnd, iFroz, nw);
+BER = CV.BER; NERR = CV.NERR; DLY = CV.DLY;
 for c = 1:nC
-    p = p0;
-    p.n_rx = cases{c,2}; p.rician_k = cases{c,3}; p.int_rician_k = 10;
-    p.rx_corr = cases{c,4}; p.active_threat = cases{c,5}; p.rx_combiner = cases{c,6};
-    p.jsr_db = 10; p.seed = 1000 + c; p.rx_sync = 'ideal';
-    if ismember(c, [iEnd iFroz])
-        p.int_aoa_deg(1) = p0.int_aoa_deg(end); p.seed = 1000 + iEnd;    % same flights, LoS Doppler on and off
-        p.int_los_doppler = c == iEnd;
-    end
-    [BER(c,:), NERR(c,:), DLY(c), BR] = run_curve(p, modelName, CFG, delay_bits);
     L = cases{c,7};
     if L > 0
-        TH(c,:) = ber_theory(CFG.EbNo, p.rician_k, L, p.rx_corr);
-        [GAP(c), GSE(c)] = ebno_gap(CFG.EbNo, BER(c,:), NERR(c,:), TH(c,:), CFG.min_err, BR);
+        TH(c,:) = ber_theory(CFG.EbNo, cases{c,3}, L, cases{c,4});
+        [GAP(c), GSE(c)] = ebno_gap(CFG.EbNo, BER(c,:), NERR(c,:), TH(c,:), CFG.min_err, CV.BR{c});
     end
     fprintf('%-26s gap %+5.2f dB | BER %s | %.1f min\n', cases{c,1}, GAP(c), ...
         sprintf('%.2e ', BER(c,:)), toc(t0)/60);
@@ -151,15 +162,19 @@ end
 
 %% V11 real receiver against the ideal one
 iReal = find(startsWith(cases(:, 1), 'V1 ') | startsWith(cases(:, 1), 'V5 default') | startsWith(cases(:, 1), 'V8b'))';
-BERR = nan(numel(iReal), nS); LOSS = nan(numel(iReal), 1);
-for i = 1:numel(iReal)
+BERR = nan(numel(iReal), nS); NER = zeros(numel(iReal), nS); LOSS = nan(numel(iReal), 1);
+parfor (i = 1:numel(iReal), nw)
     c = iReal(i);
     p = p0;
     p.n_rx = cases{c,2}; p.rician_k = cases{c,3}; p.int_rician_k = 10;
     p.rx_corr = cases{c,4}; p.active_threat = cases{c,5}; p.rx_combiner = cases{c,6};
     p.jsr_db = 10; p.seed = 1000 + c; p.rx_sync = 'real';
-    [BERR(i,:), ne] = run_curve(p, modelName, CFG, delay_bits);
-    LOSS(i) = real_loss(CFG.EbNo, BERR(i,:), ne, BER(c,:), CFG.min_err);
+    [b, ne] = run_curve(p, modelName, CFG, delay_bits);
+    BERR(i, :) = b; NER(i, :) = ne;
+end
+for i = 1:numel(iReal)
+    c = iReal(i);
+    LOSS(i) = real_loss(CFG.EbNo, BERR(i,:), NER(i,:), BER(c,:), CFG.min_err);
     fprintf('V11 real, %-22s loss %+5.2f dB | BER %s | %.1f min\n', cases{c,1}, LOSS(i), ...
         sprintf('%.2e ', BERR(i,:)), toc(t0)/60);
 end
@@ -173,13 +188,17 @@ end
 % V12b: 480 ns, whose RMS delay spread (0.8 / 1.64 of the delay) is the 234 ns median at
 % 15-105 m of Rodriguez-Pineiro et al.'s second environment.
 p = p0; p.rician_k = 10; p.active_threat = 'none'; p.rx_sync = 'ideal'; p.seed = 3001;
-p.spec_amp = 0.8; p.spec_delay_ns = 0;
-[BREF, ~] = run_curve(p, modelName, CFG, delay_bits);
-DLY12 = [80 480]; BSP = nan(numel(DLY12), nS); SH12 = nan(1, numel(DLY12));
+p.spec_amp = 0.8;
+DLY12 = [80 480]; SH12 = nan(1, numel(DLY12));
+d12 = [0 DLY12]; B12 = nan(numel(d12), nS); N12 = zeros(numel(d12), nS);   % no delay (the reference), then each delay
+parfor (i = 1:numel(d12), nw)
+    q = p; q.spec_delay_ns = d12(i);
+    [b, ne] = run_curve(q, modelName, CFG, delay_bits);
+    B12(i, :) = b; N12(i, :) = ne;
+end
+BREF = B12(1, :); BSP = B12(2:end, :);
 for i = 1:numel(DLY12)
-    p.spec_delay_ns = DLY12(i);
-    [BSP(i, :), ne] = run_curve(p, modelName, CFG, delay_bits);
-    SH12(i) = real_loss(CFG.EbNo, BSP(i, :), ne, BREF, CFG.min_err);
+    SH12(i) = real_loss(CFG.EbNo, BSP(i, :), N12(i + 1, :), BREF, CFG.min_err);
     fprintf('V12 specular 0.8, %3d ns  shift %+5.2f dB | %.1f min\n', DLY12(i), SH12(i), toc(t0)/60);
 end
 
@@ -187,12 +206,12 @@ end
 if flat_only
     v12 = struct('pass', true, 'rep', {{'V12c: not run here (validate_phy(''V12c''))'}});
 else
-    v12 = v12c(p0, modelName, delay_bits, []);
+    v12 = v12c(p0, modelName, delay_bits, [], nw);
 end
 v12_ok = v12.pass || tdl_on;
 
 %% V13 predicted MMSE gain against optimum-combining theory (its own verdict)
-r13 = v13(p0, modelName, delay_bits, S.params, tdl_on);
+r13 = v13(p0, modelName, delay_bits, S.params, tdl_on, nw);
 
 %% V9 seeds (default link, 4 dB)
 p = p0; p.rician_k = 10; p.active_threat = 'none';
@@ -310,7 +329,7 @@ jn = 10*log10(pw(filter(h, 1, w)) / ps);
 jt = 10*log10(pw(filter(h, 1, v)) / ps);
 end
 
-function R = v12c(p0, modelName, delay_bits, rows)
+function R = v12c(p0, modelName, delay_bits, rows, nw)
 % V12c: the tapped delay line against the flat channel on the same flights, real receiver
 % (with the line, its taps span the line's delays: rx_taps.m), at the nominal speed, so
 % the shift is the delay spread's alone. RMS delay spreads: Lyu et al.'s 64 ns, the
@@ -348,21 +367,14 @@ R = struct('name', {C(rows, 1)}, 'ds', DS, 'reached', nan(nC, nD), 'shift', nan(
     'limit', cell2mat(C(rows, 7)), 'fd', cell2mat(C(rows, 8)), 'ber_flat', nan(nC, nS), 'ber', nan(nC, nD, nS), ...
     'pass', true, 'rep', {{}});
 t0 = tic;
+BF = nan(nC, nS); BT = nan(nC, nD, nS); RC = nan(nC, nD); SF = nan(nC, nD);
+parfor (i = 1:nC, nw)
+    [BF(i, :), BT(i, :, :), RC(i, :), SF(i, :)] = v12c_row(p0, C(rows(i), :), rows(i), DS, nt, CFG, modelName, delay_bits);
+end
+R.ber_flat = BF; R.ber = BT; R.reached = RC; R.shift = SF;
 for i = 1:nC
-    c = rows(i);
-    jam = ~strcmp(C{c,5}, 'none');
-    p = p0; CFG.fd_val = C{c,8};
-    p.rician_k = C{c,2}; p.int_rician_k = 10; p.jsr_db = C{c,3}; p.rx_corr = C{c,4};
-    p.active_threat = C{c,5}; p.rx_combiner = C{c,6}; p.rx_sync = 'real'; p.seed = 4000 + c;
-    [R.ber_flat(i, :), ~] = run_curve(p, modelName, CFG, delay_bits);
-    p.tdl = true; p.tdl_random = false;
-    for j = find(ismember(DS, C{c,9}))
-        p.tdl_ds_ns = DS(j) * [~jam, jam];
-        [b, ne] = run_curve(p, modelName, CFG, delay_bits);
-        R.ber(i, j, :) = b;
-        [~, R.reached(i, j)] = tdl_profile(DS(j), p.rician_k * ~jam + p.int_rician_k * jam, nt, p.tdl_step_ns);
-        R.shift(i, j) = worst_shift(CFG.EbNo, b, ne, R.ber_flat(i, :), CFG.min_err);
-        fprintf('V12c %-26s %4d ns  shift %+5.2f dB | %.1f min\n', C{c,1}, DS(j), R.shift(i, j), toc(t0)/60);
+    for j = find(isfinite(RC(i, :)))
+        fprintf('V12c %-26s %4d ns  shift %+5.2f dB | %.1f min\n', C{rows(i),1}, DS(j), R.shift(i, j), toc(t0)/60);
     end
 end
 ok = ~(R.shift > R.limit);                  % no point with enough errors, or no limit: no measurable loss
@@ -384,7 +396,27 @@ end
 R.rep{end+1} = 'Rows: the spread the delay line reached at the case''s K (the flat profile when its window holds less).';
 end
 
-function R = v13(p0, modelName, delay_bits, P, tdl_on)
+function [bf, bt, rc, sf] = v12c_row(p0, Cc, c, DS, nt, CFG, modelName, delay_bits)
+% One V12c row (Cc, case c of the table): its flat curve, then the delay line at each of its
+% spreads; bt spreads x Eb/N0, rc the spread reached, sf the shift (NaN at the spreads not run).
+nD = numel(DS); nS = numel(CFG.EbNo);
+bt = nan(1, nD, nS); rc = nan(1, nD); sf = nan(1, nD);
+jam = ~strcmp(Cc{5}, 'none');
+p = p0; CFG.fd_val = Cc{8};
+p.rician_k = Cc{2}; p.int_rician_k = 10; p.jsr_db = Cc{3}; p.rx_corr = Cc{4};
+p.active_threat = Cc{5}; p.rx_combiner = Cc{6}; p.rx_sync = 'real'; p.seed = 4000 + c;
+[bf, ~] = run_curve(p, modelName, CFG, delay_bits);
+p.tdl = true; p.tdl_random = false;
+for j = find(ismember(DS, Cc{9}))
+    p.tdl_ds_ns = DS(j) * [~jam, jam];
+    [b, ne] = run_curve(p, modelName, CFG, delay_bits);
+    bt(1, j, :) = b;
+    [~, rc(j)] = tdl_profile(DS(j), p.rician_k * ~jam + p.int_rician_k * jam, nt, p.tdl_step_ns);
+    sf(j) = worst_shift(CFG.EbNo, b, ne, bf, CFG.min_err);
+end
+end
+
+function R = v13(p0, modelName, delay_bits, P, tdl_on, nw)
 % V13: the predicted MMSE gain over MRC (mmse_predict.m, F.mmse_pred) against the theory of
 % optimum combining on the true channel and interference of every frame, the real receiver
 % (V8b: the ideal one), the frames after each run's first. The rows run the delay line as the
@@ -444,40 +476,10 @@ Q = nan(nC, 11);   % medians: G, theory of the predictor's combiners, optimum th
                    % MMSE measured / theory (its weights), MRC measured / theory (its weights); share >= thr
 NFM = zeros(nC, 1); LN = cell(nC, 1);
 t0 = tic;
+parfor (c = 1:nC, nw)
+    [Q(c, :), NFM(c), LN{c}] = v13_row(C(c, :), c, p0, P, tdl_on, modelName, delay_bits, thr);
+end
 for c = 1:nC
-    pool = strcmp(C{c,13}, 'pool');
-    if pool, p = P; p.quiet_build = true; else, p = p0; p.rician_k = C{c,9}; p.int_rician_k = 10; p.rx_corr = C{c,8}; end
-    p.active_threat = C{c,2}; p.(C{c,3}) = C{c,4}; p.rx_sync = C{c,5}; p.rx_combiner = C{c,6};
-    p.own_out = true; p.seed = 7000 + c;
-    if ischar(C{c,7})
-        p.tdl = strcmp(C{c,7}, 'run') && tdl_on; p.tdl_random = isfield(P, 'tdl_random') && P.tdl_random;
-    else
-        p.tdl = true; p.tdl_random = false; p.tdl_ds_ns = C{c,7};
-    end
-    LN{c} = line_name(p);
-    EB = C{c,10}; NSEED = C{c,11}; NFR = C{c,12};
-    evalc('build_threat_model(p)');
-    set_link_snr(modelName, EB + 10*log10(p.bits_per_symbol) - 10*log10(p.sps), p);
-    rs = RandStream('mt19937ar', 'Seed', p.seed);
-    A = [];
-    for r = 1:NSEED
-        if pool
-            v = P.speed_kmh_min + (P.speed_kmh_max - P.speed_kmh_min) * rand(rs);
-            link_seed(modelName, p.seed * 100 + r, v / 3.6 * p.carrier_freq / p.c_light, struct('ebno', EB, 'frames', NFR));
-        else
-            link_seed(modelName, p.seed * 100 + r, p.v_max * p.carrier_freq / p.c_light);
-        end
-        out = sim(modelName, 'StopTime', num2str((NFR - 1) * p.frame_duration));
-        disk_guard;
-        F = extract_closed_loop_frames(out, p, delay_bits);
-        [~, D] = mmse_predict(out.get('Rx_IQ'), p, [F.sync_d; F.cfo_hz]);
-        T = v13_theory(out, p, [F.sync_d; F.cfo_hz], D);
-        v = 2:numel(F.mmse_pred);
-        A = [A; [F.mmse_pred(v); T.mmse_est(v) - T.mrc_est(v); T.opt(v) - T.mrc(v); D.mmse_db(v) + 10*log10(D.n_ref); ...
-            T.cf(v); D.mmse_db(v); T.mmse_est(v); D.mrc_db(v); T.mrc_est(v)]']; %#ok<AGROW>
-    end
-    Q(c, 1:9) = median(A, 1, 'omitnan');
-    Q(c, 10) = mean(A(:, 1) >= thr); Q(c, 11) = mean(A(:, 3) >= thr); NFM(c) = sum(isfinite(A(:, 1)));
     fprintf('V13 %-24s G %+6.1f dB (its combiners %+6.1f, optimum %+6.1f), >= %g dB %4.1f%% | %.1f min\n', C{c,1}, ...
         Q(c, 1:3), thr, 100 * Q(c, 10), toc(t0)/60);
 end
@@ -508,6 +510,45 @@ R.rep{end+1} = sprintf(['V13 rules: the clean rows at most %g%% of frames at or 
     'tone rising from 4 to 16 dB and holding at 30 dB (%+.1f, %+.1f, %+.1f dB) -> %s; the corners informational'], ...
     100 * FLAG, thr, TOL, TOL, Q(it, 1), passfail(tone_ok));
 R.rep{end+1} = sprintf('V13 predicted MMSE gain: %d/%d rows -> %s', sum(ok & gate), sum(gate), passfail(R.pass));
+end
+
+function [q, nfm, ln] = v13_row(Cc, c, p0, P, tdl_on, modelName, delay_bits, thr)
+% One V13 row (Cc, row c of the table): the medians and shares of Q's row, the frames measured and
+% the channel's name.
+q = nan(1, 11);
+pool = strcmp(Cc{13}, 'pool');
+if pool, p = P; p.quiet_build = true; else, p = p0; p.rician_k = Cc{9}; p.int_rician_k = 10; p.rx_corr = Cc{8}; end
+p.active_threat = Cc{2}; p.(Cc{3}) = Cc{4}; p.rx_sync = Cc{5}; p.rx_combiner = Cc{6};
+p.own_out = true; p.seed = 7000 + c;
+if ischar(Cc{7})
+    p.tdl = strcmp(Cc{7}, 'run') && tdl_on; p.tdl_random = isfield(P, 'tdl_random') && P.tdl_random;
+else
+    p.tdl = true; p.tdl_random = false; p.tdl_ds_ns = Cc{7};
+end
+ln = line_name(p);
+EB = Cc{10}; NSEED = Cc{11}; NFR = Cc{12};
+evalc('build_threat_model(p)');
+set_link_snr(modelName, EB + 10*log10(p.bits_per_symbol) - 10*log10(p.sps), p);
+rs = RandStream('mt19937ar', 'Seed', p.seed);
+A = [];
+for r = 1:NSEED
+    if pool
+        v = P.speed_kmh_min + (P.speed_kmh_max - P.speed_kmh_min) * rand(rs);
+        link_seed(modelName, p.seed * 100 + r, v / 3.6 * p.carrier_freq / p.c_light, struct('ebno', EB, 'frames', NFR));
+    else
+        link_seed(modelName, p.seed * 100 + r, p.v_max * p.carrier_freq / p.c_light);
+    end
+    out = sim(modelName, 'StopTime', num2str((NFR - 1) * p.frame_duration));
+    disk_guard;
+    F = extract_closed_loop_frames(out, p, delay_bits);
+    [~, D] = mmse_predict(out.get('Rx_IQ'), p, [F.sync_d; F.cfo_hz]);
+    T = v13_theory(out, p, [F.sync_d; F.cfo_hz], D);
+    v = 2:numel(F.mmse_pred);
+    A = [A; [F.mmse_pred(v); T.mmse_est(v) - T.mrc_est(v); T.opt(v) - T.mrc(v); D.mmse_db(v) + 10*log10(D.n_ref); ...
+        T.cf(v); D.mmse_db(v); T.mmse_est(v); D.mrc_db(v); T.mrc_est(v)]']; %#ok<AGROW>
+end
+q(1:9) = median(A, 1, 'omitnan');
+q(10) = mean(A(:, 1) >= thr); q(11) = mean(A(:, 3) >= thr); nfm = sum(isfinite(A(:, 1)));
 end
 
 function s = line_name(p)
@@ -617,6 +658,27 @@ d = max(x, [], 'omitnan');
 end
 
 %% ===================== Local functions =====================
+function V = case_curves(p0, cases, idx, CFG, modelName, delay_bits, iEnd, iFroz, nw)
+% The curves of cases idx of the V1-V8 table, each an independent run (nw workers): BER, NERR,
+% DLY and BR (each realization's BER per Eb/N0, ebno_gap.m's batches).
+n = numel(idx); nS = numel(CFG.EbNo);
+BER = nan(n, nS); NERR = zeros(n, nS); DLY = nan(n, 1); BR = cell(n, 1);
+parfor (i = 1:n, nw)
+    c = idx(i);
+    p = p0;
+    p.n_rx = cases{c,2}; p.rician_k = cases{c,3}; p.int_rician_k = 10;
+    p.rx_corr = cases{c,4}; p.active_threat = cases{c,5}; p.rx_combiner = cases{c,6};
+    p.jsr_db = 10; p.seed = 1000 + c; p.rx_sync = 'ideal';
+    if ismember(c, [iEnd iFroz])
+        p.int_aoa_deg(1) = p0.int_aoa_deg(end); p.seed = 1000 + iEnd;    % same flights, LoS Doppler on and off
+        p.int_los_doppler = c == iEnd;
+    end
+    [b, ne, dl, br] = run_curve(p, modelName, CFG, delay_bits);
+    BER(i, :) = b; NERR(i, :) = ne; DLY(i) = dl; BR{i} = br;
+end
+V = struct('BER', BER, 'NERR', NERR, 'DLY', DLY, 'BR', {BR});
+end
+
 function [ber, nerr, dly, BR] = run_curve(p, modelName, CFG, delay_bits)
 tb = tic; evalc('build_threat_model(p)');                 % built in memory: params.mat is not written
 set_param(modelName, 'SimulationCommand', 'update');
