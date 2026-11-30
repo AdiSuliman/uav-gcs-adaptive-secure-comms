@@ -396,6 +396,43 @@ verifyNotEmpty(tc, strfind(o, 'p.rician_k = cases{c,3}; p.int_rician_k = 10;'));
 verifyNotEmpty(tc, strfind(o, 'p.rx_corr = cases{c,4};'));
 end
 
+%% ---------- B5: link_seed's per-run block loop (P8) ----------
+function test_link_seed_check_then_set(tc)
+% P8: link_seed.m sets the noise and bit sources' stream and seed source only where they are not
+% so already: for seeds 1 and 2, each on a fresh build (the build's own call included), then a
+% second flight on the same build, every dialog field of the two blocks and every Constant block
+% link_seed sets, and the sim outputs, equal the base commit's link_seed.m's.
+p = b5_params(tc); p.quiet_build = true; p.active_threat = 'jamming'; mdl = 'UAV_GCS_Threat_Link';
+od = fullfile(tc.TestData.tmp, 'b5_old_seed'); mkdir(od);
+d = parent_copy_rev(tc, 'code/link/link_seed.m', tc.TestData.base5);
+copyfile(fullfile(d, 'link_seed.m'), fullfile(od, 'link_seed.m')); rmdir(d, 's');
+tc.addTeardown(@() fixture_off(od, 'link_seed'));
+cl = onCleanup(@() close_model(mdl)); %#ok<NASGU>
+geo = struct('ebno', 9, 'alt_m', 130, 'frames', 4);
+for sd = [1 2]
+    S = cell(1, 2); O = cell(1, 2);
+    for v = 1:2                                                % 1: the base commit's link_seed.m, the build's call included
+        if v == 1, addpath(od, '-begin'); end
+        clear link_seed
+        verifyEqual(tc, strcmp(which('link_seed'), fullfile(od, 'link_seed.m')), v == 1);
+        evalc('build_threat_model(p)');
+        set_link_snr(mdl, 9 + 10*log10(p.bits_per_symbol) - 10*log10(p.sps), p);
+        d = link_seed(mdl, sd, 150, geo);
+        o = sim(mdl, 'StopTime', num2str(3 * p.frame_duration));
+        link_seed(mdl, sd + 10, 90, geo);                      % a second flight on the same build
+        S{v} = {seed_state(mdl), d};
+        O{v} = {o.get('tx_bits_out'), o.get('rx_bits_out'), o.get('Rx_IQ')};
+        if v == 1, rmpath(od); end
+    end
+    clear link_seed
+    f = fieldnames(S{1}{1}); df = f(~cellfun(@(x) isequal(S{1}{1}.(x), S{2}{1}.(x)), f));
+    verifyEmpty(tc, df, sprintf('seed %d: block values %s', sd, strjoin(cellfun(@(x) sprintf('%s [%s] [%s]', x, ...
+        disp_of(S{1}{1}.(x)), disp_of(S{2}{1}.(x))), df, 'UniformOutput', false), '; ')));
+    verifyTrue(tc, isequaln(S{1}{2}, S{2}{2}), sprintf('seed %d: flight draws', sd));
+    verifyTrue(tc, isequal(O{1}, O{2}), sprintf('seed %d: sim outputs', sd));
+end
+end
+
 %% ---------- helpers ----------
 function ternary_vs(tc, rels, name)
 % ternary equals the local copy name of each file on logical, numeric, char, cell, struct and
@@ -433,6 +470,28 @@ function o = cached(f, q, ctx, ion, pos, opt, M)
 % All three outputs of f(q, ctx, ion, pos, opt) with the cache M ([] none).
 if isa(M, 'containers.Map'), opt.cache = M; end
 o = cell(1, 3); [o{:}] = f(q, ctx, ion, pos, opt);
+end
+
+function s = seed_state(mdl)
+% Every dialog field of the noise and bit sources and the values of the Constant blocks link_seed.m sets.
+s = struct();
+for b = {'AWGN', 'BitSource'}
+    blk = [mdl '/' b{1}];
+    for f = fieldnames(get_param(blk, 'DialogParameters'))'
+        s.([b{1} '_' f{1}]) = get_param(blk, f{1});
+    end
+end
+for b = {'Seed', 'Doppler', 'AoA', 'Kfac', 'Yaw', 'Corr', 'GCS', 'Att', 'Body', 'Gate', 'Tdl', 'Cap', 'Cal'}
+    if getSimulinkBlockHandle([mdl '/' b{1}]) ~= -1, s.(b{1}) = get_param([mdl '/' b{1}], 'Value'); end
+end
+end
+
+function s = disp_of(x)
+s = strtrim(evalc('disp(x)'));
+end
+
+function close_model(mdl)
+if bdIsLoaded(mdl), close_system(mdl, 0); end
 end
 
 function o = outcome(f)

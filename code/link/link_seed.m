@@ -68,12 +68,12 @@ end
 blks = {[modelName '/AWGN'], [modelName '/BitSource']};
 for b = 1:numel(blks)
     dp = fieldnames(get_param(blks{b}, 'DialogParameters'));
-    for j = 1:numel(dp)
+    for j = 1:numel(dp)                % set where not yet so (the build's own call sets them)
         if strcmpi(dp{j}, 'RandomStream')
-            try, set_param(blks{b}, dp{j}, 'mt19937ar with seed'); catch, end
+            try, if ~strcmp(get_param(blks{b}, dp{j}), 'mt19937ar with seed'), set_param(blks{b}, dp{j}, 'mt19937ar with seed'); end, catch, end
         end
         if strcmpi(dp{j}, 'SeedSource')
-            try, set_param(blks{b}, dp{j}, 'Parameter'); catch, end
+            try, if ~strcmp(get_param(blks{b}, dp{j}), 'Parameter'), set_param(blks{b}, dp{j}, 'Parameter'); end, catch, end
         end
     end
     for j = 1:numel(dp)
