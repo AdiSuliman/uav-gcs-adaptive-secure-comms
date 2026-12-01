@@ -87,6 +87,7 @@ warning('off', 'Simulink:cgxe:LeakedJITEngine');   % internal Simulink notice on
 disk_guard('init');                                % Simulink temporary data and the 150 GB free-disk floor
 
 % ---- Decision-layer training; defaults of train_dqn.m when absent ----
+% run_stage takes this CFG as its last argument: run_stage('smoke', 'C2g', 'C2u', CFG)
 CFG.dqn_seeds       = 3;                 % C2: training seeds per setting
 CFG.dqn_gammas      = 0.5;               % C2: discount factor (fixed; gamma 0 as a coordinate step on validation)
 CFG.monitors        = {'class_drop 3/3', 'class_drop 2/2', 'class_drop 4/5', 'class_drop 5/5'};  % C2: alarm definition and m/n confirmation (selected on validation)

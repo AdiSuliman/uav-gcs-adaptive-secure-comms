@@ -96,6 +96,52 @@ function cleanup_stub(d)
 rmpath(d); clear experiment_combo_generalization experiment_unknown_threat
 end
 
+function test_run_stage_hands_cfg_to_stage_scripts(tc)
+% run_stage's trailing struct is the stage scripts' CFG (smoke_all_entities: every entity); without
+% it no CFG exists in their workspace and the smoke reaches the first entity only. Stub C2g / C2u
+% scripts with the production guard stand in for the stages, a stub disk_guard for the Simulink part and a
+% stub setup_paths (run_stage's own call would put the real scripts back in front of the stand-ins).
+d = fullfile(tc.TestData.tmp, 'run_stage_stub'); mkdir(d);
+for f = {{'experiment_combo_generalization', 'combos'}, {'experiment_unknown_threat', 'threats'}}
+    fid = fopen(fullfile(d, [f{1}{1} '.m']), 'w');
+    fprintf(fid, '%s = {''a'', ''b'', ''c''};\n', f{1}{2});
+    fprintf(fid, 'has_cfg = exist(''CFG'', ''var'') > 0;\n');
+    fprintf(fid, 'if exist(''SMOKE'', ''var'') && SMOKE\n');
+    fprintf(fid, '    if ~(exist(''CFG'', ''var'') && isstruct(CFG) && isfield(CFG, ''smoke_all_entities'') && isequal(CFG.smoke_all_entities, true))\n');
+    fprintf(fid, '        %s = %s(1);\n    end\nend\n', f{1}{2}, f{1}{2});
+    fprintf(fid, 'setappdata(0, ''RS_STUB_%s'', [numel(%s), has_cfg]);\n', f{1}{1}, f{1}{2});
+    fclose(fid);
+end
+fid = fopen(fullfile(d, 'disk_guard.m'), 'w'); fprintf(fid, 'function disk_guard(varargin)\nend\n'); fclose(fid);
+root = tc.TestData.root;
+fid = fopen(fullfile(d, 'setup_paths.m'), 'w'); fprintf(fid, 'function root = setup_paths()\nroot = ''%s'';\nend\n', root); fclose(fid);
+lg0 = dir(fullfile(root, 'logs', 'stage_C2g_*.txt'));
+c0 = cd(); w0 = warning('query', 'Simulink:cgxe:LeakedJITEngine');
+addpath(d, '-begin'); clear experiment_combo_generalization experiment_unknown_threat disk_guard setup_paths
+cl = onCleanup(@() run_stage_stub_off(d, c0, w0, root, {lg0.name})); %#ok<NASGU>
+got = @() [getappdata(0, 'RS_STUB_experiment_combo_generalization'); getappdata(0, 'RS_STUB_experiment_unknown_threat')];
+evalc('run_stage(''smoke'', ''C2g'', ''C2u'', struct(''smoke_all_entities'', true))');
+verifyEqual(tc, got(), [3 1; 3 1]);
+evalc('run_stage(''smoke'', ''C2g'', ''C2u'')');
+verifyEqual(tc, got(), [1 0; 1 0]);                         % no CFG in the workspace: as before
+evalc('run_stage(''smoke'', ''C2g'', ''C2u'', struct())');
+verifyEqual(tc, got(), [1 1; 1 1]);
+evalc('run_stage(''C2g'', struct(''smoke_all_entities'', true))');
+verifyEqual(tc, got(), [3 1; 1 1]);                         % outside the smoke the stub keeps every entity
+end
+
+function run_stage_stub_off(d, c0, w0, root, keep)
+cd(c0); warning(w0); diary('off');
+rmpath(d); clear experiment_combo_generalization experiment_unknown_threat disk_guard setup_paths
+for n = {'RS_STUB_experiment_combo_generalization', 'RS_STUB_experiment_unknown_threat'}
+    if isappdata(0, n{1}), rmappdata(0, n{1}); end
+end
+lg = dir(fullfile(root, 'logs', 'stage_C2*_*.txt'));          % the logs of these runs
+for i = 1:numel(lg)
+    if ~ismember(lg(i).name, keep) && startsWith(lg(i).name, {'stage_C2g_'}), delete(fullfile(lg(i).folder, lg(i).name)); end
+end
+end
+
 function test_parallel_turn_owner(tc)
 % The parallel turn is held only by a running MATLAB session under the recorded id that
 % started before the turn file was written: this session's fresh turn is held; a file

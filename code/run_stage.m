@@ -30,6 +30,11 @@ function run_stage(varargin)
 %   A stage named in the optional skip_stages of the checkout's profile.json
 %   (profile_skip_stages.m) is not run: it prints its start line and its done marker with
 %   the note 'skipped by profile.json', so the chain goes on past it.
+%   A struct as the last argument is a CFG (main.m's settings): every stage script finds it in its
+%   workspace as CFG, e.g. run_stage('smoke', 'C2g', 'C2u', CFG) with CFG.smoke_all_entities = true.
+%   Without it no CFG is defined and the scripts use their own defaults, as in every chain.
+cfg = [];
+if ~isempty(varargin) && isstruct(varargin{end}), cfg = varargin{end}; varargin(end) = []; end
 smoke = strcmp(varargin{1}, 'smoke');
 if smoke, varargin = varargin(2:end); end
 root = setup_paths();
@@ -60,12 +65,12 @@ for i = 1:numel(varargin)
         continue
     end
     t0 = tic;
-    run_one(map.(st), smoke);
+    run_one(map.(st), smoke, cfg);
     fprintf('##### STAGE %s done in %.1f min #####\n', st, toc(t0) / 60);
 end
 end
 
-function run_one(name, SMOKE)
+function run_one(name, SMOKE, cfg)
 % Scripts run in this function's workspace; CLEAN_SET selects the clean-pool set of
 % C1c, which then builds the off-grid check pools and takes the clean reference from the
 % validation set; FRESH_TEST makes A5, A6 and B1 build the
@@ -76,7 +81,9 @@ function run_one(name, SMOKE)
 % runs the revision on validation. A profile's first B2F, before B3n and B3m (neither second nor
 % third test set, enlarged_ready.m), fits the fusion on validation as before the revision: that
 % is the fusion a no-go keeps, and the profile's B2F after B3m decides (docs/d91_deploy.md). With
-% only some of the fit set's files present B2F stops (select_fusion:fit_sets).
+% only some of the fit set's files present B2F stops (select_fusion:fit_sets). CFG is defined here only
+% when run_stage was given one.
+if isstruct(cfg), CFG = cfg; end %#ok<NASGU>
 if strcmp(name, 'build_fresh_test')
     FRESH_TEST = true; %#ok<NASGU>
     for scr = {'run_dataset_sweep', 'extract_spectrograms', 'prepare_data'}
