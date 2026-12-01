@@ -153,6 +153,40 @@ for f = {'demo_gui', 'export_gui_bundle'}
 end
 end
 
+function test_console_refuses_outside_bundle(tc)
+% The console writes params.mat into its folder, so a folder without the marker of
+% export_gui_bundle is refused before anything is read; the 'dev' argument starts it there
+% (it then meets the next check, the clean reference). The exporter writes the marker, and a
+% bundle with it passes the guard.
+d = fullfile(tc.TestData.tmp, 'no_marker'); mkdir(d);
+c0 = cd(d); back = onCleanup(@() cd(c0));
+err = [];
+try, demo_gui(); catch ME, err = ME; end
+verifyNotEmpty(tc, err);
+if ~isempty(err)
+    verifyEqual(tc, err.identifier, 'demo_gui:not_bundle');
+    verifySubstring(tc, err.message, 'gui_bundle.marker');
+end
+err = [];
+try, demo_gui('', 'dev'); catch ME, err = ME; end
+verifyNotEmpty(tc, err);
+if ~isempty(err), verifyEqual(tc, err.identifier, 'demo_gui:clean_ref'); end
+clear back
+[root, tgt] = bundle_root(tc, 'marker');
+cr = clean_ref_table(); save(fullfile(root, 'data', 'policy_pools.mat'), '-struct', 'cr');
+export_quiet(tgt, root);
+b = fullfile(tgt, 'rx3');
+verifyTrue(tc, isfile(fullfile(b, 'gui_bundle.marker')));
+cd(b); back = onCleanup(@() cd(c0));
+clean_ber_ref('reset');
+err = [];
+try, demo_gui(); catch ME, err = ME; end
+verifyNotEmpty(tc, err);                             % the placeholder models stop it later
+if ~isempty(err), verifyNotEqual(tc, err.identifier, 'demo_gui:not_bundle'); end
+clear back
+close all force
+end
+
 %% ---------- console_core ----------
 function test_console_core_window_and_truth(tc)
 % The window is the normalised geometric mean of the last N frames' probabilities (the mean
@@ -228,7 +262,7 @@ clean_ber_ref('reset'); verifyTrue(tc, isfinite(clean_ber_ref(9, 'ber_est')));
 cd(d);
 err = [];
 try
-    demo_gui();
+    demo_gui('', 'dev');
 catch ME
     err = ME;
 end
@@ -243,7 +277,7 @@ cr.clean_ref.ber_est(end) = NaN; save(fullfile(e, 'data', 'policy_pools.mat'), '
 cd(e); clean_ber_ref('reset'); verifyTrue(tc, isfinite(clean_ber_ref(9, 'ber_est')));
 err = [];
 try
-    demo_gui();
+    demo_gui('', 'dev');
 catch ME
     err = ME;
 end
@@ -263,7 +297,7 @@ c0 = cd(d); back = onCleanup(@() cd(c0));
 clean_ber_ref('reset');
 err = [];
 try
-    demo_gui();
+    demo_gui('', 'dev');
 catch ME
     err = ME;
 end
@@ -279,7 +313,7 @@ for b9 = [1e-4 1e-2]
     clean_ber_ref('reset');
     err = [];
     try
-        demo_gui();
+        demo_gui('', 'dev');
     catch ME
         err = ME;
     end

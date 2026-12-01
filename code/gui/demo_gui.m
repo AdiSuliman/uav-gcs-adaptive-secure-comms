@@ -1,9 +1,12 @@
-function demo_gui(profile)
+function demo_gui(profile, dev)
 %DEMO_GUI - UAV-GCS Adaptive Secure Comms: operator console.
 %   demo_gui           the trained system of this checkout
 %   demo_gui('rx4')    the trained system of another antenna profile, from its bundle
 %                      profiles/rx<n> (export_gui_bundle.m); the 'UAV antennas' menu in the
 %                      header switches between the bundles found there
+%   demo_gui('', 'dev') starts outside a bundle (development: the console writes params.mat
+%                      into the current folder); without it the folder must hold the
+%                      marker that export_gui_bundle writes (gui_bundle.marker)
 %
 % One application, five tabs:
 %   LIVE OPERATIONS  - run the REAL closed loop (Simulink -> CNN -> decision layer
@@ -59,6 +62,12 @@ if nargin >= 1 && ~isempty(profile)
     cd(pdir);                                   % data/, results/ and params.mat of that profile
 else
     profile = '';
+end
+if nargin < 2, dev = ''; end
+devMode = (ischar(dev) || isstring(dev)) && strcmp(char(dev), 'dev');
+if ~devMode && ~isfile('gui_bundle.marker')
+    error('demo_gui:not_bundle', ['%s is no exported GUI bundle (no gui_bundle.marker): the console writes params.mat ' ...
+        'into its folder. Start it from a bundle (export_gui_bundle, then demo_gui(''rx<n>'')), or demo_gui('''', ''dev'') to develop.'], pwd);
 end
 clean_ber_ref('reset');                         % no table of another folder
 if ~isfinite(clean_ber_ref(9, 'ber_est')) || ~cleanTableFinite()
@@ -176,11 +185,11 @@ place(mkLabel(hg, 'UAV-GCS ADAPTIVE SECURE COMMUNICATIONS', c, 'FontSize', 17, '
 place(mkLabel(hg, sprintf('CNN %d-class | %d configurations | deployed: %s | %d UAV antennas | %s | %.1f GHz', ...
     numel(env.class_list), numel(env.action_names), env.dep.short, p0.n_rx, kText(p0), p0.carrier_freq / 1e9), c, ...
     'FontColor', c.mut, 'FontSize', 11, 'HorizontalAlignment', 'right'), 1, 2);
-[pItems, pData] = profileMenu(p0.n_rx, profile);
+[pItems, pData] = profileMenu(p0.n_rx, profile, devMode);
 pMenu = uidropdown(hg, 'Items', pItems, 'ItemsData', pData, 'Value', profile, 'FontName', c.font, ...
     'BackgroundColor', c.termBg, 'FontColor', c.txt, ...
     'Tooltip', 'UAV antennas: switch to the trained system of another antenna profile', ...
-    'ValueChangedFcn', @(s, ~) switchProfile(s, profile));
+    'ValueChangedFcn', @(s, ~) switchProfile(s, profile, devMode));
 pMenu.Layout.Row = 1; pMenu.Layout.Column = 3;
 lamp = place(mkLabel(hg, char(9679), c, 'FontSize', 22, 'FontColor', c.mut, 'HorizontalAlignment', 'center'), 1, 4);
 lampTxt = place(mkLabel(hg, 'LINK: STANDBY', c, 'FontSize', 14, 'FontWeight', 'bold', 'FontColor', c.mut), 1, 5);
@@ -855,7 +864,7 @@ function s = mergeStructs(a, b)
     for k = 1:numel(f), s.(f{k}) = b.(f{k}); end
 end
 
-function [items, data] = profileMenu(nrx, profile)
+function [items, data] = profileMenu(nrx, profile, devMode)
     % This checkout's system and every bundle under profiles/ (export_gui_bundle.m).
     items = {sprintf('%d UAV antennas%s', nrx, ternaryTxt(isempty(profile), ' (this checkout)', ''))}; data = {profile};
     if ~isempty(profile), items{1} = sprintf('%d UAV antennas', nrx); end
@@ -865,19 +874,20 @@ function [items, data] = profileMenu(nrx, profile)
             items{end+1} = sprintf('%s UAV antennas', b(k).name(3:end)); data{end+1} = b(k).name; %#ok<AGROW>
         end
     end
-    if ~isempty(profile), items{end+1} = 'this checkout'; data{end+1} = ''; end
+    if ~isempty(profile) && devMode, items{end+1} = 'this checkout'; data{end+1} = ''; end
 end
 
 function s = ternaryTxt(c, a, b)
     if c, s = a; else, s = b; end
 end
 
-function switchProfile(src, current)
+function switchProfile(src, current, devMode)
     % Reopen the console on the selected profile (models, parameters, results).
     v = src.Value;
     if strcmp(v, current), return; end
     close(ancestor(src, 'figure'));                % closeApp: video writer and log closed
-    if isempty(v), cd(project_root()); demo_gui(); else, demo_gui(v); end
+    if devMode, dv = 'dev'; else, dv = ''; end
+    if isempty(v), cd(project_root()); demo_gui('', dv); else, demo_gui(v, dv); end
 end
 
 function ok = cleanTableFinite()

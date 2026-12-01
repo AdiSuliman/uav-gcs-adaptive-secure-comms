@@ -65,7 +65,7 @@ A closed-loop simulation of the command uplink from a ground control station (GC
 3. Full pipeline: `matlab -batch "main"` from the repository folder. The flags at the top of `code/main.m` choose the stages.
 4. Single stages: `matlab -batch "run_stage('B2','B3')"`; `run_stage('smoke', ...)` runs a reduced version to check the chain. A full run takes about 6-7.2 days per profile, about 14.4-19.0 days for the three profiles (docs/DECISIONS.md, "Cost and resources, re-derived (2026-10-16)").
 5. Unit tests: `runtests('code/tests')`.
-6. Operator console: start from an exported bundle: `export_gui_bundle` after the pipeline, then `demo_gui('rx<n>')` (the profile's bundle in `profiles/`).
+6. Operator console: start from an exported bundle: `export_gui_bundle` after the pipeline, then `demo_gui('rx<n>')` (the profile's bundle in `profiles/`). The console starts only in a folder holding the `gui_bundle.marker` that `export_gui_bundle` writes (it writes `params.mat` into its folder); `demo_gui('', 'dev')` starts it elsewhere, for development.
 7. 3D view (Simulink 3D Animation and UAV Toolbox): `v3d_live` for the live console, `v3d_videos` for the defense videos.
 8. Every run writes its console output to `logs/`. `disk_guard` stops a run before the drive falls below 150 GB free.
 

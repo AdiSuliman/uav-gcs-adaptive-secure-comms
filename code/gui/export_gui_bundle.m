@@ -82,6 +82,9 @@ else
     fprintf(fid, '%s\n', jsonencode(struct('profile', sprintf('%d UAV antennas', n), 'n_rx', n, 'adopt', ad)));
 end
 fclose(fid);
+fid = fopen(fullfile(dst, 'gui_bundle.marker'), 'w');                  % demo_gui starts only where this file is
+fprintf(fid, 'GUI bundle of %d UAV antennas written by export_gui_bundle\n', n);
+fclose(fid);
 fprintf('GUI bundle: %d UAV antennas -> %s\n', n, dst);
 if ~isempty(miss), fprintf('  not exported (not produced yet; none in the bundle): %s\n', strjoin(miss, ', ')); end
 if ~isempty(stale)
