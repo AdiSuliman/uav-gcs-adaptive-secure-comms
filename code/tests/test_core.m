@@ -142,6 +142,41 @@ for i = 1:numel(lg)
 end
 end
 
+function test_surv_stops_on_changed_params(tc)
+% SURV and SURV3 load params.mat and stop when its params_id is not the one init_params gives (A0's)
+% instead of regenerating it; with unchanged params the outputs equal those of a standalone run.
+here = pwd; back = onCleanup(@() cd(here)); %#ok<NASGU>
+w0 = fullfile(here, 'surv_alone'); mkdir(w0); cd(w0); mkdir('results'); mkdir('data');
+run_surv_stubbed('surv'); run_surv_stubbed('surv3');                      % no params.mat: init_params writes it
+pick1 = @() load(fullfile('data', 'survivability_boundary.mat'), 'grid_data_A', 'grid_data_B', 'ber_all', 'fer_all');
+pick3 = @() load(fullfile('data', 'survivability_options.mat'), 'best', 'clean', 'rec', 'jobs');
+A1 = pick1(); A3 = pick3();
+w1 = fullfile(here, 'surv_a0'); mkdir(w1); cd(w1); mkdir('results'); mkdir('data');
+evalc('init_params');                                                    % A0
+p = load('params.mat').params;
+run_surv_stubbed('surv'); run_surv_stubbed('surv3');
+verifyEqual(tc, pick1(), A1);
+verifyEqual(tc, pick3(), A3);
+verifyEqual(tc, load('params.mat').params, p);
+params = p; params.n_rx = p.n_rx + 1; save('params.mat', 'params');       % a params.mat that is not A0's
+verifyError(tc, @() run_surv_stubbed('surv'), 'params_checked:changed');
+verifyError(tc, @() run_surv_stubbed('surv3'), 'params_checked:changed');
+verifyEqual(tc, load('params.mat').params.n_rx, p.n_rx + 1);              % and not regenerated
+end
+
+function run_surv_stubbed(which_one)
+% The smoke of SURV or SURV3 in the current folder on its stand-in pool_cell.m.
+global SURV_STUB_LOG SURV3_STUB_LOG SURV3_HIDE_LOG %#ok<GVMIS>
+SURV_STUB_LOG = {}; SURV3_STUB_LOG = {}; SURV3_HIDE_LOG = {};
+if strcmp(which_one, 'surv')
+    d = surv_stub_dir(); cl = onCleanup(@() stub_off(d)); %#ok<NASGU>
+    evalc('surv_script_run(true)');
+else
+    d = surv3_stub_dir(); cl = onCleanup(@() surv3_stub_off(d)); %#ok<NASGU>
+    evalc('surv3_script_run(true)');
+end
+end
+
 function test_parallel_turn_owner(tc)
 % The parallel turn is held only by a running MATLAB session under the recorded id that
 % started before the turn file was written: this session's fresh turn is held; a file

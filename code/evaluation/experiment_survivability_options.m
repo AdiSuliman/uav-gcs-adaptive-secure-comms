@@ -37,8 +37,8 @@ RELAY_DEG = 60; RELAY_LOSS_DB = 3;
 opt = struct('F_SUB', RUN_FRAMES, 'tw', 10, 'delay_bits', 20);
 C = decision_config();
 SV = surv_options();                                   % profile.json surv_v2; none for profile 1
-evalc('init_params');
-p0 = load('params.mat').params; p0.quiet_build = true; p0.int_aoa_random = true;
+p0 = params_checked();                                 % params.mat of A0, not regenerated
+p0.quiet_build = true; p0.int_aoa_random = true;
 p0 = fec_rx_on(p0, fec_rx_config());           % the profile's decoder of the coded link (profile.json)
 if SV.v2 && isempty(fec_rx_config()) && ~(exist('SMOKE', 'var') && SMOKE)
     error('experiment_survivability_options:fec_rx', ['surv_v2 measures the coded link with the decoder ' ...

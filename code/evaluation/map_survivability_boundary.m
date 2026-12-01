@@ -294,8 +294,7 @@ function c = act_code(a)
 end
 
 function p = load_params_quiet()
-    evalc('init_params');
-    p = load('params.mat').params;
+    p = params_checked();                       % params.mat of A0, not regenerated
 end
 
 function grid_data = build_map(ber_all, fer_all, threat_cfg, ACTIONS, act_set, ber_clean, fer_clean, slack_all, ...
