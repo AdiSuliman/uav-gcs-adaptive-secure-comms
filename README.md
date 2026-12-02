@@ -8,7 +8,7 @@ The scope is the lecturer's revised proposal of 20.10.2026. Everything else in t
 
 ## Status at a glance
 
-Status as of 13.11.2026. Every "met" verdict is on data never used for training or selection, read once. Intervals are 95% bootstrap. Profile 1 is finished. Profile 3 (extension) is deployed: its detector stages A0 to B4s and the single reading of its fourth test set (B3r) are done, and its decision-layer chain finished C1p on 12.11 22:51 and finished C1c on 13.11 10:55 and is in SURV, ending about 18-20.11 (hard limit 24.11, D118). Code and results are planned to be finished about 25-26.11.2026; the project book follows.
+Status as of 2.12.2026. Every "met" verdict is on data never used for training or selection, read once. Intervals are 95% bootstrap. Profile 1 is finished. Profile 3 (extension) is deployed: its detector stages A0 to B4s and the single reading of its fourth test set (B3r) are done, and its decision-layer chain finished C1p on 12.11 22:51 and finished C1c on 13.11 10:55 and ended on 18.11 (rc=0). Final readings and the lecturer table are done. The behaviour-preserving cleanup (batches B0-B7) and the post-book fixes are done; the final deploy test round on the cleaned code runs from 2.12 04:28. The official finish of code and results (B8) follows, then the project book after Adi's approval.
 
 | Proposal deliverable | Status |
 |---|---|
@@ -113,7 +113,25 @@ DQN (extension). Selected on validation (held recovery 82.6%, recovered 95.1%, a
 
 Weak points of the DQN, as measured: antenna fault 79.9% and path loss 81.4% recovered; on harmed episodes antenna fault 46.3% and airframe shadowing 21.7% (n = 46), below the simpler policies; at 161 km/h 88.7%; the validation envelope's antenna-fault cell (at least 90%) reads 78.9% [70.1, 87.0] on test. The fixes are chosen on validation only.
 
-Next dates (estimates): profile 3's chain is in C1p (74 of 93 cells on 12.11 07:00, end expected 12-13.11), then C1c, the maps (SURV, SURV3), C1d, C2, C2e, C2g, C2u, GAL, EDGE, KPI, DASH, WEAK and RPT, ending about 18-20.11.2026 (hard limit 24.11, D118). Then latency (LAT), the D2c reading for CORE_BW's receiver-robust line, the console check on a profile-3 copy, the labelled side readings (D107, D108, D123), the behaviour-preserving cleanup and the folder consolidation: code and results finished about 25-26.11.2026. The project book starts after that finish, about 26.11-10.12, and the presentation about 20.12. P1-v2 (D119: profile 1 rerun with the fixes proven in profile 3, new never-read test sets) runs after the book. Windows Update is paused until 30.11.2026. Current numbers and logs are in [docs/ROADMAP.md](docs/ROADMAP.md) and [docs/PROJECT_LOG.md](docs/PROJECT_LOG.md).
+Next steps: the final deploy test round on the cleaned code (from 2.12 04:28), then B8, the official finish of code and results. The project book follows after Adi's approval (about 4-5.12, presentation about 7.12 per `finish_plan.md`). P1-v2 (D119: profile 1 rerun with the fixes proven in profile 3, new never-read test sets) runs after the book and is not scheduled. Current numbers and logs are in [docs/ROADMAP.md](docs/ROADMAP.md) and [docs/PROJECT_LOG.md](docs/PROJECT_LOG.md).
+
+## Folder map
+
+Layout of the project hub (`C:\Users\Adi Suliman\uav-gcs-adaptive-secure-comms`) since the B7 move of 1.12.2026. The trees below are git worktrees of the hub.
+
+| Folder | Content |
+|---|---|
+| `ops\logs` | The run wrapper, the queue and gate scripts and their logs; `archive\` holds retired scripts |
+| `ops\d91q` | Exports and outputs of the deploy test queue |
+| `worktrees\live` | The two pipeline trees `uav-gcs-v7` (profile 1) and `uav-gcs-v7-p3` (profile 3); `slots\` holds the wrapper's slot folders |
+| `worktrees\docs` | This documentation tree, `uav-gcs-v7-docs` |
+| `worktrees\deploy` | Deploy trees (`uav-gcs-v7-deploy`, `uav-gcs-d91-takeover`) and exported console bundles |
+| `worktrees\archive` | Finished trees kept for the record (`lbs-p1`, `p1r`, `uav-gcs-b3m-p1`, `uav-gcs-b3m-p3`, `uav-gcs-set4-p3`, `uav-gcs-v7-bw`) |
+| `worktrees\dev` | Worktrees of the registered and working branches, including `cleanup-2511` and `fixes-post-book` |
+| `worktrees\scratch` | Loose and temporary folders: baselines, proofs, staging |
+| `worktrees\protocols`, `worktrees\session_notes_0ff3` | Registered protocol trees; session notes (`core\finish_plan.md` is the schedule source) |
+
+`docs/drive_swap/HARDCODED_PATHS.md` lists the paths of the system-drive swap and is historical.
 
 ## Operator console
 
@@ -177,7 +195,7 @@ Built and measured, but outside the proposal. They are reported separately and a
 
 | File | Content |
 |---|---|
-| [docs/DECISIONS.md](docs/DECISIONS.md) | Decision record D1-D123: why each design choice was made. The lecturer's scope is D92 |
+| [docs/DECISIONS.md](docs/DECISIONS.md) | Decision record D1-D128: why each design choice was made. The lecturer's scope is D92 |
 | [docs/LITERATURE.md](docs/LITERATURE.md) | What each source contributes, and what is missing from the library |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | Plan, run status and remaining work |
 | [docs/PROJECT_LOG.md](docs/PROJECT_LOG.md) | Execution log, newest last |
@@ -203,4 +221,4 @@ The previous full version of this README is in git at commit `b648c7b`.
 
 Adi Suliman and Bar Dvir Hassan; supervisor Golan Ein-Tzvi. Course 50076 (HIT), semester 2026-27 A. Repository: https://github.com/AdiSuliman/uav-gcs-adaptive-secure-comms
 
-Last updated 12.11.2026.
+Last updated 2.12.2026.

@@ -1,3 +1,5 @@
+> Historical. The B7 layout of 1.12.2026 replaced the paths listed here; see the Folder map in the README.
+
 # נתיבים קשיחים - מה משתנה אחרי החלפת הכונן
 
 **ההנחה:** ה-SSD החדש הופך ל-`C:` עם Windows נקי. הדיסק הישן (היום `C:` ו-`D:`) הופך לכונן משני, והאותיות
