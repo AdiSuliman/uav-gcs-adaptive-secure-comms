@@ -122,7 +122,7 @@ Layout of the project hub (`C:\Users\Adi Suliman\uav-gcs-adaptive-secure-comms`)
 | Folder | Content |
 |---|---|
 | `ops\logs` | The run wrapper, the queue and gate scripts and their logs; `archive\` holds retired scripts |
-| `ops\d91q` | Exports and outputs of the deploy test queue |
+| `ops\d91q` | Exports and outputs of the deploy test queue; its test temp is `%LOCALAPPDATA%\Temp7_d91q_<queue>`, outside every git checkout, as the B3c isolation guard requires |
 | `worktrees\live` | The two pipeline trees `uav-gcs-v7` (profile 1) and `uav-gcs-v7-p3` (profile 3); `slots\` holds the wrapper's slot folders |
 | `worktrees\docs` | This documentation tree, `uav-gcs-v7-docs` |
 | `worktrees\deploy` | Deploy trees (`uav-gcs-v7-deploy`, `uav-gcs-d91-takeover`) and exported console bundles |
