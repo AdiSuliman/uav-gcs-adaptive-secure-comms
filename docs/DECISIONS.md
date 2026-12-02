@@ -3535,3 +3535,25 @@ Order: both D124 adoptions first (one big-pool run at a time), then the guard on
    - A crash after the marker spends the fresh set for the rule rows (point 4).
 
 Code: branch w19-rulerows from weak19 c689c21: `weak19_reading.m` (the option, the amendment, rr_* functions), `code/tests/test_w19_rulerows.m`, `.gitattributes` (commit f1d6e94). Not run: MATLAB was not started while the fresh build holds the machine.
+
+## D128 - Behaviour-changing fixes of branch fixes-post-book (BD and BD2), and the numeric candidates N1-N3 left unadopted (2.12.2026; the fixes were coded on 28.11 and 1.12)
+
+Why: the code audit of 5.11.2026 (`docs/review/code_audit_20261105/consolidated_plan.md`, section 3) found defects that the behaviour-preserving cleanup (branch `cleanup-2511`) must not carry. Each fix changes behaviour on some path, so it sits on its own branch, `fixes-post-book` (tip `70f5d55`, local), apart from the cleanup. Each new test fails on the base and passes on the tip.
+
+What (commit, id, change):
+1. `c493bc4` DL-1: one `antenna_spacing` helper for `init_params`, `antenna_defaults` and every `n_rx` override. The idle records of the survivability stage's other antenna count had read the spacing of p0's count. `params.mat` and `params_id` for three and four antennas are bit for bit unchanged.
+2. `cdc03fb` DL-2 (and P9): `extract_closed_loop_frames` takes an explicit absent-output path through `out.who`; a Thr_act or Thr_comp more than one sample short warns once; a Thr_comp of another size stops. Before, catch-all blocks gave `F.act = ones`, a calibration of 0 dB or last-value padding without a message. On the healthy path the values are the same.
+3. `77516ad` EG-1: `diag_path_loss` puts the repetition of the grid on a line of its own. A trailing comment had swallowed the two `repmat` statements, so every geometry was flown once per Eb/N0.
+4. `1530fd8` EG-2: `result_status` marks `latency.mat` and `edge_map.mat` stale when the detector identity cannot be computed. A silent catch had switched the check off.
+5. `4f32e0a` EG-5: the console's note says why the survivability reference is missing (load error or missing fields) instead of "not found".
+6. `935928f` DEC-1: `run_stage` takes an optional trailing struct argument and defines it as CFG for the stage scripts. Without it everything behaves as before; every chain and the wrapper pass none.
+7. `25a15b1` EG-3: `demo_gui` refuses to start outside an exported bundle (it looks for `gui_bundle.marker`, written by `export_gui_bundle`) unless called as `demo_gui('', 'dev')`. Bundles exported before this commit have no marker and are re-exported in the final deploy round.
+8. `70f5d55` EG-4: SURV and SURV3 load `params.mat` and stop with `params_checked:changed` if its `params_id` is not the one `init_params` gives for the folder's `profile.json`, instead of regenerating the file mid-chain.
+
+Variants: for DEC-1, EG-3 and EG-4 the recommended variant of the plan was taken; Adi gave no answer on the variants since 28.11 (rule of the standing default).
+
+Checks (PROJECT_LOG 28.11 and 1.12): BD, EQ-P 6, EQ-G 15, all-entity 5, EQ-S 6 PASS; BD2, EQ-P 6, all-entity 5, EQ-S 6 PASS with `params_id` equal to A0's. Suite after BD2 967/983, one failure and 15 filtered as before; git-less export 347/347.
+
+Not adopted: N1 (dense matrix forwards instead of `predict` in `dqn_train_run.m`), N2 (`parfor` over evaluation batches in `dqn_eval_batches.m`) and N3 (C2g and C2u in two MATLABs at once) of the plan's section 4. They move numbers or the orchestration, so each needs its own D entry, a measurement and a fresh chain. None is part of the cleanup or of the final line.
+
+Scope: no registered verdict, threshold or result changes. This entry records the fixes before the protocol of P1-v2 is registered.
